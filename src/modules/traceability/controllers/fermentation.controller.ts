@@ -33,6 +33,10 @@ import {
 import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { ApiPaginatedResponse } from '@shared/decorators/api-paginated-response.decorator';
 import { Idempotent } from '@shared/idempotency/idempotent.decorator';
+import {
+  ClientRecord,
+  type ClientRecordContext,
+} from '@shared/decorators/client-record.decorator';
 import { ApiErrorResponseDto } from '@shared/dto/api-error-response.dto';
 import {
   OrgType,
@@ -148,8 +152,9 @@ export class FermentationController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateFermentationLogDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
-    return this.fermentationService.addLog(wineryId, id, user.id, dto);
+    return this.fermentationService.addLog(wineryId, id, user.id, dto, client);
   }
 
   @Post(':id/treatments')
@@ -171,7 +176,14 @@ export class FermentationController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateEnologicalTreatmentDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
-    return this.fermentationService.addTreatment(wineryId, id, user.id, dto);
+    return this.fermentationService.addTreatment(
+      wineryId,
+      id,
+      user.id,
+      dto,
+      client,
+    );
   }
 }

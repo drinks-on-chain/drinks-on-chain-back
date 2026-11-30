@@ -61,6 +61,12 @@ import {
   markRows,
   withMarks,
 } from '@modules/lots/correction-marks';
+import {
+  ClientRecordColumns,
+  ClientRecordRequest,
+  resolveRecordRef,
+  withClientRecord,
+} from '@modules/lots/client-records';
 
 /** Etapas del lote que aún admiten pesajes (§3.2). */
 const HARVEST_STAGES: readonly LotStage[] = ['ORIGIN', 'HARVEST', 'FERMENTING'];
@@ -109,11 +115,41 @@ export class HarvestBatchesService {
    * existente, nuevo (`newLot`) o sin lote (uva recibida); el código de
    * vendimia sale de la secuencia por bodega y año con bloqueo de fila
    * (EA-07); el análisis de madurez es opcional y se guarda aparte.
+   * `terroirId` admite el `clientRecordId` de la parcela (B-01) y un
+   * `clientRecordId` ya registrado devuelve el pesaje existente.
    */
   async create(
     wineryId: string,
     user: { id: string; role: string | null },
     dto: CreateHarvestBatchDto,
+    client?: ClientRecordRequest,
+  ) {
+    const terroirId = await resolveRecordRef(
+      this.prisma,
+      'TERROIR',
+      wineryId,
+      dto.terroirId,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'HARVEST_BATCH',
+      op: 'harvestBatch.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: null,
+      request: client,
+      fallbackBody: dto,
+      load: (id) => this.findById(wineryId, id),
+      create: (columns) =>
+        this.createRecord(wineryId, user, { ...dto, terroirId }, columns),
+    });
+  }
+
+  private async createRecord(
+    wineryId: string,
+    user: { id: string; role: string | null },
+    dto: CreateHarvestBatchDto,
+    columns: ClientRecordColumns | null,
   ) {
     // El alta no tiene dictamen (EA-04): enviarlo, con cualquier valor, es el
     // intento de autoaprobación que el contrato rechaza con su código propio
@@ -292,13 +328,16 @@ export class HarvestBatchesService {
             takenAt: clock.now.toISOString(),
           },
           createdByMembershipId: membership?.id ?? null,
+          ...columns,
         },
       });
       let analysisId: string | null = null;
       if (maturity) {
+        // Madurez anidada: nace con el pesaje, sin `clientRecordId` propio
         const analysis = await tx.maturityAnalysis.create({
           data: {
             harvestBatchId: created.id,
+            wineryId,
             brixDegrees: new Prisma.Decimal(maturity.brixDegrees),
             ph: new Prisma.Decimal(maturity.ph),
             acidityGl: new Prisma.Decimal(maturity.acidityGl),
@@ -460,12 +499,49 @@ export class HarvestBatchesService {
   /**
    * Dictamen fitosanitario (§3.4, EA-04): solo inserción; `APPROVED` y
    * `REJECTED` son finales y nada cambia una vez que la uva entró a un tanque.
+   * `id` admite el `clientRecordId` del pesaje (B-01).
    */
   async decide(
+    wineryId: string,
+    ref: string,
+    userId: string | null,
+    dto: CreatePhytoDecisionDto,
+    client?: ClientRecordRequest,
+  ) {
+    const id = await resolveRecordRef(
+      this.prisma,
+      'HARVEST_BATCH',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'PHYTO_DECISION',
+      op: 'phytoDecision.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: id,
+      request: client,
+      fallbackBody: dto,
+      // El alta del dictamen devuelve el pesaje (contrato O2 §3.4)
+      load: async (decisionId) => {
+        const decision = await this.prisma.phytoDecision.findUniqueOrThrow({
+          where: { id: decisionId },
+          select: { harvestBatchId: true },
+        });
+        return this.findById(wineryId, decision.harvestBatchId);
+      },
+      create: (columns) =>
+        this.createDecision(wineryId, id, userId, dto, columns),
+    });
+  }
+
+  private async createDecision(
     wineryId: string,
     id: string,
     userId: string | null,
     dto: CreatePhytoDecisionDto,
+    columns: ClientRecordColumns | null,
   ) {
     const notes = dto.notes?.trim() || null;
     if (
@@ -552,6 +628,8 @@ export class HarvestBatchesService {
       const decision = await tx.phytoDecision.create({
         data: {
           harvestBatchId: id,
+          wineryId: harvest.wineryId,
+          ...columns,
           decision: dto.decision,
           decidedAt,
           decidedByMembershipId: membership?.id ?? null,
@@ -643,12 +721,44 @@ export class HarvestBatchesService {
     );
   }
 
-  /** Análisis de madurez (§3.3): solo inserción; el último es el vigente. */
+  /**
+   * Análisis de madurez (§3.3): solo inserción; el último es el vigente.
+   * `id` admite el `clientRecordId` del pesaje (B-01).
+   */
   async addMaturityAnalysis(
+    wineryId: string,
+    ref: string,
+    userId: string,
+    dto: CreateMaturityAnalysisDto,
+    client?: ClientRecordRequest,
+  ): Promise<MaturityView> {
+    const id = await resolveRecordRef(
+      this.prisma,
+      'HARVEST_BATCH',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'MATURITY_ANALYSIS',
+      op: 'maturityAnalysis.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: id,
+      request: client,
+      fallbackBody: dto,
+      load: (analysisId) => this.maturityView(analysisId),
+      create: (columns) =>
+        this.createMaturityAnalysis(wineryId, id, userId, dto, columns),
+    });
+  }
+
+  private async createMaturityAnalysis(
     wineryId: string,
     id: string,
     userId: string,
     dto: CreateMaturityAnalysisDto,
+    columns: ClientRecordColumns | null,
   ): Promise<MaturityView> {
     const analysisId = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM harvest_batches WHERE id = ${id}::uuid FOR UPDATE`;
@@ -670,6 +780,8 @@ export class HarvestBatchesService {
       const analysis = await tx.maturityAnalysis.create({
         data: {
           harvestBatchId: id,
+          wineryId: harvest.wineryId,
+          ...columns,
           brixDegrees: new Prisma.Decimal(dto.brixDegrees),
           ph: new Prisma.Decimal(dto.ph),
           acidityGl: new Prisma.Decimal(dto.acidityGl),
@@ -720,6 +832,10 @@ export class HarvestBatchesService {
       });
       return analysis.id;
     }, AUDIT_TX_OPTIONS);
+    return this.maturityView(analysisId);
+  }
+
+  private async maturityView(analysisId: string): Promise<MaturityView> {
     const row = await this.prisma.maturityAnalysis.findUniqueOrThrow({
       where: { id: analysisId },
     });
@@ -776,6 +892,7 @@ export class HarvestBatchesService {
 
 export interface PhytoDecisionView {
   id: string;
+  clientRecordId: string | null;
   harvestBatchId: string;
   decision: string;
   decidedAt: string;
@@ -792,6 +909,7 @@ export interface PhytoDecisionView {
 
 export interface MaturityView {
   id: string;
+  clientRecordId: string | null;
   harvestBatchId: string;
   brixDegrees: number;
   ph: number;
@@ -838,6 +956,7 @@ function toDecisionView(
 ): PhytoDecisionView {
   return {
     id: d.id,
+    clientRecordId: d.clientRecordId,
     harvestBatchId: d.harvestBatchId,
     decision: d.decision,
     decidedAt: d.decidedAt.toISOString(),
@@ -861,6 +980,7 @@ function toMaturityView(
 ): MaturityView {
   return {
     id: m.id,
+    clientRecordId: m.clientRecordId,
     harvestBatchId: m.harvestBatchId,
     brixDegrees: m.brixDegrees.toNumber(),
     ph: m.ph.toNumber(),

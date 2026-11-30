@@ -4,7 +4,18 @@ import {
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+
+/** Huella del alta con `clientRecordId` (B-01): solo para detectar reenvíos. */
+const HIDDEN_COLUMNS = {
+  terroir: { clientPayloadHash: true },
+  harvestBatch: { clientPayloadHash: true },
+  maturityAnalysis: { clientPayloadHash: true },
+  phytoDecision: { clientPayloadHash: true },
+  fermentationLog: { clientPayloadHash: true },
+  enologicalTreatment: { clientPayloadHash: true },
+  traceCorrection: { clientPayloadHash: true },
+} satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()
 export class PrismaService
@@ -27,6 +38,10 @@ export class PrismaService
       // candado de la cadena (docs/arquitectura/bitacora.md): más margen que
       // el de Prisma por defecto (2 s para empezar, 5 s en total)
       transactionOptions: { maxWait: 10_000, timeout: 15_000 },
+      // Columnas internas que ninguna respuesta debe devolver: varios
+      // servicios devuelven la fila tal cual. Quien las necesita las pide con
+      // `select` (B-01: `modules/lots/client-records.ts`)
+      omit: HIDDEN_COLUMNS,
     });
   }
 

@@ -488,6 +488,7 @@ model User {
   approvedWineries         Winery[]            @relation("ApprovedByUser")
   recordedFermentationLogs FermentationLog[]
   accountTokens            AccountToken[]
+  devices                  Device[]
   mfa                      UserMfa?
   mfaRecoveryCodes         MfaRecoveryCode[]
   mfaChallenges            MfaChallenge[]
@@ -548,6 +549,10 @@ model Winery {
   terroirs             Terroir[]
   harvestBatches       HarvestBatch[]
   fermentationTanks    FermentationTank[]
+  fermentationLogs     FermentationLog[]
+  enologicalTreatments EnologicalTreatment[]
+  maturityAnalyses     MaturityAnalysis[]
+  phytoDecisions       PhytoDecision[]
   wineAgingBatches     WineAgingBatch[]
   productionBatches    ProductionBatch[]
   bottlingBatches      BottlingBatch[]
@@ -613,29 +618,118 @@ model Membership {
 /// refresco (se guarda solo su hash; `generation` cuenta las rotaciones). La
 /// familia de refrescos es la sesión entera: una reutilización la revoca.
 model Session {
-  id                   String       @id @default(uuid()) @db.Uuid
-  userId               String       @map("user_id") @db.Uuid
-  activeOrganizationId String?      @map("active_organization_id") @db.Uuid
+  id                   String                @id @default(uuid()) @db.Uuid
+  userId               String                @map("user_id") @db.Uuid
+  activeOrganizationId String?               @map("active_organization_id") @db.Uuid
   audience             AudienceEnum
-  refreshTokenHash     String       @map("refresh_token_hash") @db.VarChar(64)
-  generation           Int          @default(0)
-  rotatedAt            DateTime?    @map("rotated_at") @db.Timestamptz(6)
-  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  lastUsedAt           DateTime     @default(now()) @map("last_used_at") @db.Timestamptz(6)
-  expiresAt            DateTime     @map("expires_at") @db.Timestamptz(6)
-  revokedAt            DateTime?    @map("revoked_at") @db.Timestamptz(6)
-  revokedReason        String?      @map("revoked_reason") @db.VarChar(50)
+  refreshTokenHash     String                @map("refresh_token_hash") @db.VarChar(64)
+  generation           Int                   @default(0)
+  rotatedAt            DateTime?             @map("rotated_at") @db.Timestamptz(6)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt           DateTime              @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  expiresAt            DateTime              @map("expires_at") @db.Timestamptz(6)
+  revokedAt            DateTime?             @map("revoked_at") @db.Timestamptz(6)
+  revokedReason        String?               @map("revoked_reason") @db.VarChar(50)
   /// Segundo factor superado en esta sesión (obligatorio para la plataforma, PLT-05).
-  mfaVerifiedAt        DateTime?    @map("mfa_verified_at") @db.Timestamptz(6)
-  ip                   String?      @db.VarChar(64)
-  userAgent            String?      @map("user_agent") @db.VarChar(300)
+  mfaVerifiedAt        DateTime?             @map("mfa_verified_at") @db.Timestamptz(6)
+  ip                   String?               @db.VarChar(64)
+  userAgent            String?               @map("user_agent") @db.VarChar(300)
+  /// Por dónde viaja el refresco: cookie `doc_rt` (WEB) o cuerpo (MOBILE, app nativa · B-04).
+  clientType           SessionClientTypeEnum @default(WEB) @map("client_type")
+  /// Dispositivo de la sesión móvil (B-05); `null` en la web.
+  deviceId             String?               @map("device_id") @db.Uuid
 
   user               User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   activeOrganization Organization? @relation(fields: [activeOrganizationId], references: [id], onDelete: Restrict)
+  device             Device?       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@index([userId, revokedAt])
   @@index([activeOrganizationId, revokedAt])
+  @@index([deviceId])
   @@map("sessions")
+}
+
+enum SessionClientTypeEnum {
+  WEB
+  MOBILE
+
+  @@map("session_client_type_enum")
+}
+
+// -----------------------------------------------------------------------------
+// DISPOSITIVOS DE LA APP MÓVIL (B-05): uno por instalación y persona. La
+// revocación es una tabla aparte porque la dirección de una bodega solo corta
+// el acceso a SU bodega; la persona puede revocarlo de todas.
+// -----------------------------------------------------------------------------
+enum DevicePlatformEnum {
+  ANDROID
+  IOS
+
+  @@map("device_platform_enum")
+}
+
+model Device {
+  id              String             @id @default(uuid()) @db.Uuid
+  userId          String             @map("user_id") @db.Uuid
+  /// Generado por la app al instalarse (UUID v7); llega en `X-Device-Id`.
+  installationId  String             @map("installation_id") @db.Uuid
+  platform        DevicePlatformEnum
+  model           String?            @db.VarChar(100)
+  osVersion       String?            @map("os_version") @db.VarChar(30)
+  appVersion      String?            @map("app_version") @db.VarChar(30)
+  name            String?            @db.VarChar(80)
+  firstSeenAt     DateTime           @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  /// Último contacto (se actualiza como mucho cada 5 min).
+  lastSeenAt      DateTime           @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  lastHeartbeatAt DateTime?          @map("last_heartbeat_at") @db.Timestamptz(6)
+  /// Desfase del reloj del teléfono respecto al servidor (ms) del último latido.
+  clockOffsetMs   Int?               @map("clock_offset_ms")
+
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sessions         Session[]
+  revocations      DeviceRevocation[]
+  pendingSummaries DevicePendingSummary[]
+
+  @@unique([userId, installationId])
+  @@map("devices")
+}
+
+/// Revocación de un dispositivo: de todas las bodegas (la persona) o de una (la dirección de esa bodega).
+model DeviceRevocation {
+  id                    String    @id @default(uuid()) @db.Uuid
+  deviceId              String    @map("device_id") @db.Uuid
+  /// `null` = todas las bodegas (la revocó la propia persona).
+  organizationId        String?   @map("organization_id") @db.Uuid
+  wipe                  Boolean
+  reason                String?   @db.VarChar(200)
+  revokedAt             DateTime  @default(now()) @map("revoked_at") @db.Timestamptz(6)
+  revokedByUserId       String    @map("revoked_by_user_id") @db.Uuid
+  revokedByMembershipId String?   @map("revoked_by_membership_id") @db.Uuid
+  /// La persona volvió a entrar (solo si `organizationId` es `null`).
+  liftedAt              DateTime? @map("lifted_at") @db.Timestamptz(6)
+  wipeConfirmedAt       DateTime? @map("wipe_confirmed_at") @db.Timestamptz(6)
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+
+  @@index([deviceId, organizationId])
+  @@map("device_revocations")
+}
+
+/// Último latido por dispositivo, bodega y lote (`lotId` nulo = registros sin lote).
+model DevicePendingSummary {
+  id              String   @id @default(uuid()) @db.Uuid
+  deviceId        String   @map("device_id") @db.Uuid
+  wineryId        String   @map("winery_id") @db.Uuid
+  lotId           String?  @map("lot_id") @db.Uuid
+  pendingCount    Int      @map("pending_count")
+  oldestPendingAt DateTime @map("oldest_pending_at") @db.Timestamptz(6)
+  reportedAt      DateTime @map("reported_at") @db.Timestamptz(6)
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+
+  @@unique([deviceId, wineryId, lotId])
+  @@index([wineryId, lotId])
+  @@map("device_pending_summaries")
 }
 
 // -----------------------------------------------------------------------------
@@ -1031,11 +1125,16 @@ model Terroir {
   doCertificateUrl         String?  @map("do_certificate_url") @db.VarChar(500)
   isActive                 Boolean  @default(true) @map("is_active")
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId           String?  @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash        String?  @map("client_payload_hash") @db.Char(64)
 
   // Relaciones
   winery         Winery         @relation(fields: [wineryId], references: [id], onDelete: Restrict)
   harvestBatches HarvestBatch[]
 
+  @@unique([wineryId, clientRecordId])
   @@index([wineryId])
   @@map("terroirs")
 }
@@ -1066,6 +1165,10 @@ model HarvestBatch {
   /// La parcela tal como era al pesar: `{ parcelName, altitudeMasl, varietyName, rawMaterialType, takenAt }`
   terroirSnapshot       Json?           @map("terroir_snapshot") @db.JsonB
   createdByMembershipId String?         @map("created_by_membership_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId        String?         @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash     String?         @map("client_payload_hash") @db.Char(64)
 
   // Relaciones
   winery            Winery                  @relation(fields: [wineryId], references: [id], onDelete: Restrict)
@@ -1078,6 +1181,7 @@ model HarvestBatch {
   maturityAnalyses  MaturityAnalysis[]
 
   @@unique([wineryId, harvestBatchCode])
+  @@unique([wineryId, clientRecordId])
   @@index([lotId])
   @@index([terroirId])
   @@map("harvest_batches")
@@ -1130,11 +1234,19 @@ model FermentationLog {
   notes              String?   @db.Text
   /// Anulada por una corrección `VOID` (§9): deja de contar
   voidedAt           DateTime? @map("voided_at") @db.Timestamptz(6)
+  /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
+  wineryId           String    @map("winery_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId     String?   @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash  String?   @map("client_payload_hash") @db.Char(64)
 
   // Relaciones
   fermentationTank FermentationTank @relation(fields: [fermentationTankId], references: [id], onDelete: Restrict)
   recordedByUser   User             @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  winery           Winery           @relation(fields: [wineryId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
   @@index([recordedAt])
   @@map("fermentation_logs")
@@ -1154,11 +1266,19 @@ model EnologicalTreatment {
   notes                String?           @db.Text
   /// Anulado por una corrección `VOID` (§9): deja de contar
   voidedAt             DateTime?         @map("voided_at") @db.Timestamptz(6)
+  /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
+  wineryId             String            @map("winery_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId       String?           @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash    String?           @map("client_payload_hash") @db.Char(64)
 
   // Relaciones
   fermentationTank   FermentationTank @relation(fields: [fermentationTankId], references: [id], onDelete: Restrict)
   authorizedByMember WineryMember     @relation(fields: [authorizedByMemberId], references: [id], onDelete: Restrict)
+  winery             Winery           @relation(fields: [wineryId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
   @@map("enological_treatments")
 }
@@ -1479,9 +1599,17 @@ model PhytoDecision {
   /// `ERP` | `MIGRATION`
   source                 String          @default("ERP") @db.VarChar(20)
   voidedAt               DateTime?       @map("voided_at") @db.Timestamptz(6)
+  /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
+  wineryId               String          @map("winery_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId         String?         @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash      String?         @map("client_payload_hash") @db.Char(64)
 
   harvestBatch HarvestBatch @relation(fields: [harvestBatchId], references: [id], onDelete: Restrict)
+  winery       Winery       @relation(fields: [wineryId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, recordedAt])
   @@map("phyto_decisions")
 }
@@ -1500,9 +1628,17 @@ model MaturityAnalysis {
   /// `ERP` | `MIGRATION`
   source                 String    @default("ERP") @db.VarChar(20)
   voidedAt               DateTime? @map("voided_at") @db.Timestamptz(6)
+  /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
+  wineryId               String    @map("winery_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId         String?   @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash      String?   @map("client_payload_hash") @db.Char(64)
 
   harvestBatch HarvestBatch @relation(fields: [harvestBatchId], references: [id], onDelete: Restrict)
+  winery       Winery       @relation(fields: [wineryId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, measuredAt])
   @@map("maturity_analyses")
 }
@@ -1587,9 +1723,14 @@ model TraceCorrection {
   reason                String   @db.Text
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId        String?  @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
+  clientPayloadHash     String?  @map("client_payload_hash") @db.Char(64)
 
   lot Lot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([lotId, createdAt])
   @@index([targetType, targetId])
   @@map("trace_corrections")

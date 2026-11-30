@@ -165,6 +165,7 @@ Cuando una comprobación de un campo depende de otro y se hace en el servicio, s
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Misma clave con otro cuerpo |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | Otra petición con la misma clave aún se procesa |
 | `IDEMPOTENCY_STORE_UNAVAILABLE` | 503 | Redis no responde; la operación no se ejecuta |
+| `CLIENT_RECORD_ID_REUSED` | 409 | `clientRecordId` (id del cliente, permanente) ya usado en la bodega con otro cuerpo u otro padre; `details[0].meta.existingId` cuando es del mismo tipo de registro. El mismo id con el mismo cuerpo responde 201 con el registro existente y `Idempotent-Replayed: true` |
 
 ### Autenticación y sesión — ajustado por A-33 (sesiones y membresías, `docs/arquitectura/identidad.md`)
 | Código | HTTP | Descripción |
@@ -176,6 +177,7 @@ Cuando una comprobación de un campo depende de otro y se hace en el servicio, s
 | `AUTH_REFRESH_REUSED` | 401 | Refresco ya rotado presentado otra vez: la sesión se revoca |
 | `AUTH_SESSION_REVOKED` | 401 | Sesión revocada, o persona o membresía activa bloqueada |
 | `AUTH_SESSION_EXPIRED` | 401 | Sesión caducada (7 días personal, 30 consumidores) |
+| `AUTH_DEVICE_REVOKED` | 401 | Sesión de la app móvil cuyo dispositivo se revocó (por la persona: `scope: "ALL"`; por la dirección de la bodega: `scope: "ORGANIZATION"`). `details[0].meta = { wipe, scope, organizationId }`: con `wipe: true` la app borra los datos locales afectados. En sesiones móviles, `AUTH_SESSION_REVOKED` por persona o membresía bloqueada lleva además `details[0].meta.wipe` (ajuste `movil.borrarAlBloquearMiembro`) |
 | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Bloqueo progresivo del login, con `Retry-After` |
 | `AUTH_INSUFFICIENT_PERMISSIONS` | 403 | Audiencia, tipo de organización activa o rol insuficientes |
 

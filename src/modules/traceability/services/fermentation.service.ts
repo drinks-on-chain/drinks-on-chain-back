@@ -47,6 +47,12 @@ import {
   violation,
 } from '@modules/lots/domain/trace-errors';
 import type { ErrorDetail } from '@shared/interfaces/api-response.interface';
+import {
+  ClientRecordColumns,
+  ClientRecordRequest,
+  resolveRecordRef,
+  withClientRecord,
+} from '@modules/lots/client-records';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 /** Estados en los que un tanque admite lecturas y tratamientos (§4.4). */
@@ -476,12 +482,46 @@ export class FermentationService {
     return (await toTankViews(this.prisma, [tank]))[0];
   }
 
-  /** Lectura (§4.4): solo en tanques activos, fecha entre el inicio y ahora. */
+  /**
+   * Lectura (§4.4): solo en tanques activos, fecha entre el inicio y ahora.
+   * Un `clientRecordId` ya registrado devuelve la lectura existente aunque el
+   * tanque o el lote hayan cambiado de estado después (B-01).
+   */
   async addLog(
+    wineryId: string,
+    ref: string,
+    userId: string,
+    dto: CreateFermentationLogDto,
+    client?: ClientRecordRequest,
+  ): Promise<FermentationLog> {
+    const tankId = await resolveRecordRef(
+      this.prisma,
+      'FERMENTATION_TANK',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'FERMENTATION_LOG',
+      op: 'fermentationLog.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: tankId,
+      request: client,
+      fallbackBody: dto,
+      load: (id) =>
+        this.prisma.fermentationLog.findUniqueOrThrow({ where: { id } }),
+      create: (columns) =>
+        this.createLog(wineryId, tankId, userId, dto, columns),
+    });
+  }
+
+  private async createLog(
     wineryId: string,
     tankId: string,
     userId: string,
     dto: CreateFermentationLogDto,
+    columns: ClientRecordColumns | null,
   ): Promise<FermentationLog> {
     return this.prisma.$transaction(async (tx) => {
       const { tank, lot, clock, membershipId } = await this.activeTank(
@@ -499,6 +539,8 @@ export class FermentationService {
       const created = await tx.fermentationLog.create({
         data: {
           fermentationTankId: tankId,
+          wineryId: tank.wineryId,
+          ...columns,
           temperatureCelsius: new Prisma.Decimal(dto.temperatureCelsius),
           specificGravity:
             dto.specificGravity !== undefined
@@ -532,12 +574,45 @@ export class FermentationService {
     }, AUDIT_TX_OPTIONS);
   }
 
-  /** Tratamiento (§4.4): solo inserción, hasta `COMPLETED`. */
+  /**
+   * Tratamiento (§4.4): solo inserción, hasta `COMPLETED`. Un
+   * `clientRecordId` ya registrado devuelve el existente (B-01).
+   */
   async addTreatment(
+    wineryId: string,
+    ref: string,
+    userId: string,
+    dto: CreateEnologicalTreatmentDto,
+    client?: ClientRecordRequest,
+  ): Promise<EnologicalTreatment> {
+    const tankId = await resolveRecordRef(
+      this.prisma,
+      'FERMENTATION_TANK',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'TREATMENT',
+      op: 'enologicalTreatment.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: tankId,
+      request: client,
+      fallbackBody: dto,
+      load: (id) =>
+        this.prisma.enologicalTreatment.findUniqueOrThrow({ where: { id } }),
+      create: (columns) =>
+        this.createTreatment(wineryId, tankId, userId, dto, columns),
+    });
+  }
+
+  private async createTreatment(
     wineryId: string,
     tankId: string,
     userId: string,
     dto: CreateEnologicalTreatmentDto,
+    columns: ClientRecordColumns | null,
   ): Promise<EnologicalTreatment> {
     const member = await this.prisma.wineryMember.findFirst({
       where: { userId, wineryId, isActive: true },
@@ -563,6 +638,8 @@ export class FermentationService {
       const created = await tx.enologicalTreatment.create({
         data: {
           fermentationTankId: tankId,
+          wineryId: tank.wineryId,
+          ...columns,
           treatmentType: dto.treatmentType,
           additiveName: dto.additiveName,
           additiveSupplier: dto.additiveSupplier,

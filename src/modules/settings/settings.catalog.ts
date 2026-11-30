@@ -304,6 +304,15 @@ export const SETTINGS_CATALOG: readonly SettingCatalogEntry[] = [
     integer: true,
   },
   {
+    key: 'movil.borrarAlBloquearMiembro',
+    description:
+      'Al bloquear a una persona o su membresía, la app móvil borra los datos de la bodega',
+    type: 'BOOLEAN',
+    levels: 'GLOBAL_AND_WINERY',
+    appliesAt: 'IMMEDIATE',
+    default: true,
+  },
+  {
     key: 'campanas.promociones.activas',
     description: 'Envío de promociones',
     type: 'BOOLEAN',

@@ -7,6 +7,7 @@ import {
   MembershipView,
 } from '@modules/organizations/memberships.service';
 import type { AuthenticatedUser } from '@shared/decorators/current-user.decorator';
+import type { DeviceRegistryService } from '@modules/devices/device-registry.service';
 import { AuthService } from '../auth.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { SessionRevocationStore } from '../sessions/session-revocation.store';
@@ -107,6 +108,7 @@ describe('AuthService', () => {
       memberships as unknown as MembershipsService,
       loginAttempts as unknown as LoginAttemptsService,
       mfa as unknown as MfaService,
+      {} as unknown as DeviceRegistryService,
     );
     loginAttempts.lockedFor.mockResolvedValue(0);
     loginAttempts.recordFailure.mockResolvedValue(0);

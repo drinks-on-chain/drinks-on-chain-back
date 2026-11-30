@@ -16,6 +16,7 @@ import { MfaService } from './mfa/mfa.service';
 import { MfaController } from './mfa/mfa.controller';
 import { AccountService } from './account/account.service';
 import { AccountController } from './account/account.controller';
+import { DeviceRegistryService } from '@modules/devices/device-registry.service';
 
 /**
  * Autenticación y sesión (contrato O0 §5–§6), cuenta y segundo factor
@@ -42,6 +43,7 @@ import { AccountController } from './account/account.controller';
     MfaCrypto,
     MfaService,
     AccountService,
+    DeviceRegistryService,
   ],
   exports: [
     AuthService,

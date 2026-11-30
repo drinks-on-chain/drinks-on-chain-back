@@ -16,6 +16,8 @@ export const AUTH_THROTTLER = 'auth';
 export const PASSPORT_THROTTLER = 'passport';
 /** Límite de los perfiles públicos de bodegas (por IP; contrato O2 §12.4). */
 export const PUBLIC_WINERIES_THROTTLER = 'publicWineries';
+/** Confirmación del borrado remoto de la app móvil (pública; por IP, B-05). */
+export const DEVICE_WIPE_THROTTLER = 'deviceWipe';
 
 export const DEFAULT_RATE_LIMITS = {
   globalPerMinute: 300,
@@ -29,6 +31,8 @@ export const DEFAULT_RATE_LIMITS = {
   passportPerMinute: 60,
   /** `/v1/public/wineries` y `/v1/public/wineries/{slug}`. */
   publicWineriesPerMinute: 120,
+  /** `POST /v1/devices/current/wipe-confirmation` (B-05). */
+  deviceWipePerMinute: 10,
 } as const;
 
 function positiveInt(value: unknown, fallback: number): number {
@@ -64,6 +68,9 @@ const isAuthRoute = (context: ExecutionContext): boolean =>
 const PASSPORT_CONTROLLERS: ReadonlySet<string> = new Set([
   'PublicPassportsController',
 ]);
+const isWipeConfirmation = (context: ExecutionContext): boolean =>
+  context.getClass().name === 'CurrentDeviceController' &&
+  context.getHandler().name === 'confirmWipe';
 const PUBLIC_WINERIES_CONTROLLERS: ReadonlySet<string> = new Set([
   'PublicWineriesController',
   'PublicWineriesDirectoryController',
@@ -123,6 +130,16 @@ export function throttlerOptionsFromConfig(
         ),
         skipIf: (context) =>
           !PUBLIC_WINERIES_CONTROLLERS.has(context.getClass().name),
+        generateKey: (_context, tracker, name) => `${name}:${tracker}`,
+      },
+      {
+        name: DEVICE_WIPE_THROTTLER,
+        ttl: 60_000,
+        limit: positiveInt(
+          config.get('RATE_LIMIT_DEVICE_WIPE_PER_MINUTE'),
+          DEFAULT_RATE_LIMITS.deviceWipePerMinute,
+        ),
+        skipIf: (context) => !isWipeConfirmation(context),
         generateKey: (_context, tracker, name) => `${name}:${tracker}`,
       },
     ],

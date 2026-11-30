@@ -20,6 +20,10 @@ export interface AuthenticatedUser {
   organizationStatus: 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | null;
   /** Claim `role`: rol en la organización activa. */
   role: string | null;
+  /** Por dónde viaja el refresco de la sesión (B-04): la app móvil es `MOBILE`. */
+  clientType?: 'WEB' | 'MOBILE';
+  /** `Device.id` de la sesión móvil (B-05); `null` en la web. */
+  deviceId?: string | null;
 }
 
 export const CurrentUser = createParamDecorator(

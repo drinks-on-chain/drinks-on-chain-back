@@ -1,6 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AudienceEnum, Prisma, Session } from '@prisma/client';
+import {
+  AudienceEnum,
+  Prisma,
+  Session,
+  SessionClientTypeEnum,
+} from '@prisma/client';
 import { PrismaService } from '@shared/prisma/prisma.service';
 import { AppException } from '@shared/exceptions/app.exception';
 import { ErrorCode } from '@shared/exceptions/error-codes';
@@ -14,6 +19,7 @@ import {
 } from './refresh-token';
 import { SessionRevocationStore } from './session-revocation.store';
 import { SESSION_SETTINGS, SessionSettings } from './session.config';
+import { revokedSessionError } from './session-revoked-error';
 
 /** Motivos de revocación (`sessions.revoked_reason`). */
 export const RevocationReason = {
@@ -33,6 +39,8 @@ export const RevocationReason = {
   PASSWORD_CHANGED: 'PASSWORD_CHANGED',
   PASSWORD_RESET: 'PASSWORD_RESET',
   ROLE_CHANGED: 'ROLE_CHANGED',
+  /** Dispositivo móvil revocado (B-05): el guard responde `AUTH_DEVICE_REVOKED`. */
+  DEVICE_REVOKED: 'DEVICE_REVOKED',
 } as const;
 export type RevocationReasonValue =
   (typeof RevocationReason)[keyof typeof RevocationReason];
@@ -79,7 +87,13 @@ export class SessionsService {
     this.refreshKey = config.getOrThrow<string>('JWT_REFRESH_SECRET');
   }
 
-  ttlSecondsFor(audience: AudienceEnum): number {
+  ttlSecondsFor(
+    audience: AudienceEnum,
+    clientType: SessionClientTypeEnum = SessionClientTypeEnum.WEB,
+  ): number {
+    if (clientType === SessionClientTypeEnum.MOBILE) {
+      return this.settings.mobileSessionTtlSeconds;
+    }
     return audience === AudienceEnum.CONSUMER
       ? this.settings.consumerSessionTtlSeconds
       : this.settings.staffSessionTtlSeconds;
@@ -93,9 +107,14 @@ export class SessionsService {
     client: ClientInfo;
     /** La persona pasó el segundo factor al abrirla (PLT-05). */
     mfaVerified?: boolean;
+    /** Sesión de la app móvil ligada a su dispositivo (B-04, B-05). */
+    device?: { id: string } | null;
   }): Promise<IssuedRefresh> {
     const secret = generateRefreshSecret();
     const now = new Date();
+    const clientType = params.device
+      ? SessionClientTypeEnum.MOBILE
+      : SessionClientTypeEnum.WEB;
     const session = await this.prisma.session.create({
       data: {
         userId: params.userId,
@@ -106,8 +125,11 @@ export class SessionsService {
         lastUsedAt: now,
         mfaVerifiedAt: params.mfaVerified ? now : null,
         expiresAt: new Date(
-          now.getTime() + this.ttlSecondsFor(params.audience) * 1000,
+          now.getTime() +
+            this.ttlSecondsFor(params.audience, clientType) * 1000,
         ),
+        clientType,
+        deviceId: params.device?.id ?? null,
         ip: params.client.ip?.slice(0, 64) ?? null,
         userAgent: params.client.userAgent?.slice(0, 300) ?? null,
       },
@@ -156,10 +178,8 @@ export class SessionsService {
       );
     }
     if (session.revokedAt) {
-      throw sessionUnauthorized(
-        ErrorCode.AUTH_SESSION_REVOKED,
-        'La sesión fue revocada',
-      );
+      // Sesión móvil: AUTH_DEVICE_REVOKED o `meta.wipe` (B-05)
+      throw await revokedSessionError(this.prisma, session);
     }
     if (session.expiresAt.getTime() <= Date.now()) {
       throw sessionUnauthorized(
@@ -239,7 +259,8 @@ export class SessionsService {
           audience: changes.audience,
           activeOrganizationId: changes.activeOrganizationId,
           expiresAt: new Date(
-            now.getTime() + this.ttlSecondsFor(changes.audience) * 1000,
+            now.getTime() +
+              this.ttlSecondsFor(changes.audience, session.clientType) * 1000,
           ),
         },
       });
@@ -334,6 +355,24 @@ export class SessionsService {
   ): Promise<number> {
     return this.revokeWhere(
       { activeOrganizationId: organizationId, ...(userId ? { userId } : {}) },
+      reason,
+    );
+  }
+
+  /**
+   * Revoca las sesiones de un dispositivo (B-05): todas, o con
+   * `organizationId` solo las que tienen esa organización activa.
+   */
+  async revokeForDevice(
+    deviceId: string,
+    reason: RevocationReasonValue,
+    organizationId?: string | null,
+  ): Promise<number> {
+    return this.revokeWhere(
+      {
+        deviceId,
+        ...(organizationId ? { activeOrganizationId: organizationId } : {}),
+      },
       reason,
     );
   }

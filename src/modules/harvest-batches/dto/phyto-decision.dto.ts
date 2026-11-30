@@ -11,12 +11,19 @@ import {
   Min,
 } from 'class-validator';
 import { TraceActorDto } from '@modules/lots/dto/lot.dto';
+import {
+  ClientRecordIdInput,
+  ClientRecordIdOutput,
+} from '@shared/dto/client-record-id.dto';
 
 export const PHYTO_DECISIONS = ['APPROVED', 'REJECTED', 'QUARANTINE'] as const;
 export type PhytoDecisionValue = (typeof PHYTO_DECISIONS)[number];
 
 /** Dictamen fitosanitario (§3.4, EA-04). */
 export class CreatePhytoDecisionDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({ enum: PHYTO_DECISIONS })
   @IsIn(PHYTO_DECISIONS as unknown as string[])
   decision!: PhytoDecisionValue;
@@ -73,6 +80,9 @@ export class PhytoDecisionResponseDto extends CorrectableResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ClientRecordIdOutput()
+  clientRecordId!: string | null;
+
   @ApiProperty({ format: 'uuid' })
   harvestBatchId!: string;
 
@@ -104,6 +114,9 @@ export class PhytoDecisionResponseDto extends CorrectableResponseDto {
 
 /** Análisis de madurez (§3.3). */
 export class CreateMaturityAnalysisDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({ example: 22.4, minimum: 0, maximum: 40 })
   @IsNumber()
   @Min(0)
@@ -136,6 +149,9 @@ export class CreateMaturityAnalysisDto {
 export class MaturityAnalysisResponseDto extends CorrectableResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @ClientRecordIdOutput()
+  clientRecordId!: string | null;
 
   @ApiProperty({ format: 'uuid' })
   harvestBatchId!: string;

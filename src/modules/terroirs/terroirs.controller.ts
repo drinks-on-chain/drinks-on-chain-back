@@ -29,6 +29,10 @@ import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { ApiPaginatedResponse } from '@shared/decorators/api-paginated-response.decorator';
 import { Idempotent } from '@shared/idempotency/idempotent.decorator';
 import {
+  ClientRecord,
+  type ClientRecordContext,
+} from '@shared/decorators/client-record.decorator';
+import {
   OrgType,
   PlatformReadOnly,
   RequireActiveOrg,
@@ -62,8 +66,12 @@ export class TerroirsController {
   @ApiForbiddenResponse({
     description: 'Sin permisos de agrónomo o administrador de bodega',
   })
-  async create(@TenantId() wineryId: string, @Body() dto: CreateTerroirDto) {
-    return this.terroirsService.create(wineryId, dto);
+  async create(
+    @TenantId() wineryId: string,
+    @Body() dto: CreateTerroirDto,
+    @ClientRecord() client: ClientRecordContext,
+  ) {
+    return this.terroirsService.create(wineryId, dto, client);
   }
 
   // OPERATOR: lectura mínima para elegir la parcela del pesaje (contrato O1

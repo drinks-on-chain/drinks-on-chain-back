@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiConflictResponse,
   ApiExtraModels,
   ApiForbiddenResponse,
@@ -27,6 +28,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { ApiErrorResponseDto } from '@shared/dto/api-error-response.dto';
+import { ValidationException } from '@shared/exceptions/validation.exception';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -41,6 +43,8 @@ import { Public } from './decorators/public.decorator';
 import { bearerToken } from './guards/access-token.guard';
 import {
   clearRefreshCookie,
+  MAX_BODY_REFRESH_LENGTH,
+  readMobileRefreshToken,
   readRefreshToken,
   useSecureCookie,
 } from './sessions/refresh-cookie';
@@ -183,15 +187,26 @@ export class AuthController {
       'AUTH_REFRESH_INVALID, AUTH_REFRESH_REUSED, AUTH_SESSION_REVOKED o AUTH_SESSION_EXPIRED',
     type: ApiErrorResponseDto,
   })
+  @ApiBody({
+    required: false,
+    description:
+      'Solo la app móvil (B-04): `{ refreshToken }` de una sesión `MOBILE`, sin cookie. Si llegan cookie y cuerpo, gana la cookie. El refresco de una sesión web en el cuerpo → 401 `AUTH_REFRESH_INVALID`.',
+    schema: {
+      type: 'object',
+      properties: {
+        refreshToken: { type: 'string', maxLength: MAX_BODY_REFRESH_LENGTH },
+      },
+    },
+  })
   async refreshTokens(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponseDto> {
-    return this.send(
-      req,
-      res,
-      await this.authService.refresh(readRefreshToken(req)),
-    );
+    const cookie = readRefreshToken(req);
+    const issued = cookie
+      ? await this.authService.refresh(cookie, 'cookie')
+      : await this.authService.refresh(readMobileRefreshToken(req), 'body');
+    return this.send(req, res, issued);
   }
 
   @Post('switch-organization')
@@ -225,13 +240,23 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponseDto> {
+    // La app móvil (sesión MOBILE, sin cookie) envía el refresco en el
+    // cuerpo (B-04). Una sesión web sigue sin admitirlo: el mismo 422 que
+    // antes de B-04 (R3: misma entrada, mismo estado)
+    if (user.clientType !== 'MOBILE' && dto.refreshToken !== undefined) {
+      throw ValidationException.forField(
+        'refreshToken',
+        'property refreshToken should not exist',
+      );
+    }
+    const refresh = readRefreshToken(req) ?? dto.refreshToken ?? null;
     return this.send(
       req,
       res,
       await this.authService.switchOrganization(
         user,
         dto.organizationId,
-        readRefreshToken(req),
+        refresh,
       ),
     );
   }

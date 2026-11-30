@@ -5,6 +5,8 @@ export const MAX_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const DEFAULT_REFRESH_GRACE_SECONDS = 20;
 export const DEFAULT_SESSION_TTL_STAFF_DAYS = 7;
 export const DEFAULT_SESSION_TTL_CONSUMER_DAYS = 30;
+/** App móvil (B-04): «máximo 7 días sin conectar». */
+export const DEFAULT_SESSION_TTL_MOBILE_DAYS = 7;
 
 export interface SessionSettings {
   /** Vida del token de acceso en segundos (≤ 900). */
@@ -13,6 +15,8 @@ export interface SessionSettings {
   staffSessionTtlSeconds: number;
   /** Vida deslizante de la renovación de los consumidores (30 días). */
   consumerSessionTtlSeconds: number;
+  /** Vida deslizante de las sesiones de la app móvil (B-04, 7 días). */
+  mobileSessionTtlSeconds: number;
   /** Ventana en la que un refresco recién rotado devuelve el mismo par nuevo. */
   refreshGraceSeconds: number;
   /** `NODE_ENV`: sin `Secure` en la cookie solo en desarrollo con localhost. */
@@ -88,6 +92,11 @@ export function sessionSettingsFromConfig(
       positiveNumber(
         config.get('SESSION_TTL_CONSUMER_DAYS'),
         DEFAULT_SESSION_TTL_CONSUMER_DAYS,
+      ) * 86400,
+    mobileSessionTtlSeconds:
+      positiveNumber(
+        config.get('SESSION_TTL_MOBILE_DAYS'),
+        DEFAULT_SESSION_TTL_MOBILE_DAYS,
       ) * 86400,
     refreshGraceSeconds: positiveNumber(
       config.get('REFRESH_GRACE_SECONDS'),

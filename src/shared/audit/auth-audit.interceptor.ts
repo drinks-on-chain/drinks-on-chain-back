@@ -11,6 +11,7 @@ import { catchError, mergeMap } from 'rxjs/operators';
 import { Request } from 'express';
 import { AuditService } from './audit.service';
 import { AuditAction } from './audit.actions';
+import { getRequestContext } from '../context/request-context';
 
 /** Rutas de seguridad que se registran sin tocar el módulo de autenticación. */
 const LOGIN_ROUTE = /^\/v1\/auth\/login\/?(\?.*)?$/;
@@ -76,11 +77,14 @@ export class AuthAuditInterceptor implements NestInterceptor {
     if (request.method !== 'POST' || !LOGIN_ROUTE.test(path)) {
       return next.handle();
     }
-    const body = (request.body ?? {}) as { email?: unknown };
+    const body = (request.body ?? {}) as { email?: unknown; device?: unknown };
     const email =
       typeof body.email === 'string'
         ? body.email.toLowerCase().trim().slice(0, 255)
         : null;
+    // Login de la app móvil (B-04): tipo de sesión y dispositivo (aditivo;
+    // el login web registra lo mismo que antes)
+    const mobile = typeof body.device === 'object' && body.device !== null;
 
     return next.handle().pipe(
       mergeMap((result) => {
@@ -97,7 +101,13 @@ export class AuthAuditInterceptor implements NestInterceptor {
                 ? { userId: user.id, fullName: user.fullName }
                 : undefined,
               organizationId: null,
-              after: { email },
+              after: mobile
+                ? {
+                    email,
+                    clientType: 'MOBILE',
+                    deviceId: getRequestContext()?.deviceId ?? null,
+                  }
+                : { email },
             }),
           ).then(() => result),
         );

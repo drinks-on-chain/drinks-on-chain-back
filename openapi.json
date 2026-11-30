@@ -39,6 +39,176 @@
         "security": []
       }
     },
+    "/v1/account/devices": {
+      "get": {
+        "description": "Instalaciones de la app con sus revocaciones vigentes.",
+        "operationId": "AccountDevicesController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Resultados por página (1–100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Resultados que se saltan desde el inicio",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de dispositivos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DeviceDto"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 1,
+                      "description": "Total de resultados con los filtros aplicados"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "example": 20
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: filtros inválidos o `limit` fuera de 1–100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mis dispositivos",
+        "tags": [
+          "Dispositivos"
+        ]
+      }
+    },
+    "/v1/account/devices/{id}/revoke": {
+      "post": {
+        "description": "Cierra sus sesiones en todas las bodegas (`scope: ALL`). Con `wipe: true` el teléfono borra los datos de la app. Un login nuevo desde ese dispositivo levanta la revocación.",
+        "operationId": "AccountDevicesController_revoke_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeOwnDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRevocationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no es tuyo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: cuerpo inválido (un detalle por campo; `null` en un campo opcional equivale a omitirlo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revocar uno de mis dispositivos",
+        "tags": [
+          "Dispositivos"
+        ]
+      }
+    },
     "/v1/auth/forgot-password": {
       "post": {
         "description": "Siempre 202 (no revela si el correo tiene cuenta). Si la tiene y está activa, envía un enlace de un solo uso que caduca en 60 minutos a la app de `X-Client-App` (ERP por defecto). Con captcha (Turnstile) y campo trampa `website`.",
@@ -431,6 +601,23 @@
         "description": "Lee el refresco de la cookie `doc_rt` (el cuerpo no se lee), lo rota y responde como el login. Además, `Set-Cookie: doc_rt=<refresco>; Max-Age=<7 días personal | 30 consumidores>; Path=/; HttpOnly; Secure; SameSite=Lax`. Un refresco ya rotado presentado otra vez dentro del periodo de gracia (20 s) devuelve el mismo par nuevo; fuera de él revoca la sesión (401 `AUTH_REFRESH_REUSED`).",
         "operationId": "AuthController_refreshTokens_v1",
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "Solo la app móvil (B-04): `{ refreshToken }` de una sesión `MOBILE`, sin cookie. Si llegan cookie y cuerpo, gana la cookie. El refresco de una sesión web en el cuerpo → 401 `AUTH_REFRESH_INVALID`.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Sesión renovada",
@@ -444,6 +631,16 @@
           },
           "401": {
             "description": "AUTH_REFRESH_INVALID, AUTH_REFRESH_REUSED, AUTH_SESSION_REVOKED o AUTH_SESSION_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: cuerpo inválido (un detalle por campo; `null` en un campo opcional equivale a omitirlo)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1381,6 +1578,113 @@
         "summary": "NFT de una colección",
         "tags": [
           "Tokenization"
+        ]
+      }
+    },
+    "/v1/devices/current/heartbeat": {
+      "post": {
+        "description": "Versión, desfase del reloj y pendientes por lote de la bodega activa (reemplaza el resumen anterior). Solo sesiones de la app móvil (una sesión web → 403). Los lotes de otra bodega se descartan sin error. Sin bitácora.",
+        "operationId": "CurrentDeviceController_heartbeat_v1",
+        "parameters": [
+          {
+            "name": "X-Device-Id",
+            "in": "header",
+            "description": "Instalación de la app (`installationId` del login). Obligatoria en las sesiones de la app móvil: si falta o no coincide → 401 `AUTH_TOKEN_INVALID`.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_PERMISSIONS (sesión web)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: cuerpo inválido (un detalle por campo; `null` en un campo opcional equivale a omitirlo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Latido del dispositivo",
+        "tags": [
+          "Dispositivos"
+        ]
+      }
+    },
+    "/v1/devices/current/wipe-confirmation": {
+      "post": {
+        "description": "El teléfono avisa de que borró los datos tras un `AUTH_DEVICE_REVOKED` con `wipe: true`. Admite el acceso caducado o de una sesión revocada (se comprueba la firma, que la sesión sea móvil y `X-Device-Id`). Siempre 204; 10 por minuto por IP.",
+        "operationId": "CurrentDeviceController_confirmWipe_v1",
+        "parameters": [
+          {
+            "name": "X-Device-Id",
+            "in": "header",
+            "description": "Instalación de la app (`installationId` del login). Obligatoria en las sesiones de la app móvil: si falta o no coincide → 401 `AUTH_TOKEN_INVALID`.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recibido"
+          }
+        },
+        "security": [],
+        "summary": "Confirmar el borrado remoto",
+        "tags": [
+          "Dispositivos"
         ]
       }
     },
@@ -15584,6 +15888,186 @@
         "security": []
       }
     },
+    "/v1/team/devices": {
+      "get": {
+        "description": "Dispositivos de los miembros activos que han usado la app con esta bodega: último contacto, versión, pendientes de ESTA bodega y revocación vigente que le afecta.",
+        "operationId": "TeamDevicesController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Resultados por página (1–100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Resultados que se saltan desde el inicio",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "wineryId",
+            "required": false,
+            "in": "query",
+            "description": "Solo personal de plataforma: bodega sobre la que se consulta (sin él, todas)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de dispositivos del equipo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TeamDeviceDto"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 1,
+                      "description": "Total de resultados con los filtros aplicados"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "example": 20
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: filtros inválidos o `limit` fuera de 1–100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dispositivos del equipo",
+        "tags": [
+          "Dispositivos"
+        ]
+      }
+    },
+    "/v1/team/devices/{id}/revoke": {
+      "post": {
+        "description": "Solo para esta bodega (`scope: ORGANIZATION`): cierra las sesiones del dispositivo con esta bodega activa; las de otras bodegas siguen. Con `wipe: true` el teléfono borra los datos de esta bodega.",
+        "operationId": "TeamDevicesController_revoke_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeTeamDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRevocationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no es de un miembro de la bodega)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: cuerpo inválido (un detalle por campo; `null` en un campo opcional equivale a omitirlo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revocar el acceso de un dispositivo a la bodega",
+        "tags": [
+          "Dispositivos"
+        ]
+      }
+    },
     "/v1/terroirs": {
       "get": {
         "description": "Obtiene las parcelas asociadas a la bodega con soporte de filtros por D.O. y variedad. El operario de planta (`OPERATOR`) las lee para elegir la parcela del pesaje, sin editarlas.",
@@ -17922,7 +18406,8 @@
               "POS",
               "PUBLIC",
               "API",
-              "WORKER"
+              "WORKER",
+              "MOBILE"
             ],
             "description": "Cabecera X-Client-App (API sin ella; WORKER el sistema)"
           },
@@ -18009,6 +18494,15 @@
             "type": "number",
             "example": 900,
             "description": "Vida del token de acceso en segundos"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Solo en sesiones de la app móvil (B-04): el refresco viaja en el cuerpo y la app lo guarda en Keystore/Keychain. En la web nunca aparece (va en la cookie `doc_rt`)."
+          },
+          "refreshExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Solo en sesiones de la app móvil: caducidad deslizante del refresco"
           }
         },
         "required": [
@@ -21017,6 +21511,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "lotId": {
             "type": "string",
             "format": "uuid",
@@ -21054,6 +21554,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "lotId",
           "target",
           "kind",
@@ -21169,6 +21670,11 @@
       "CreateEnologicalTreatmentDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "treatmentType": {
             "type": "string",
             "enum": [
@@ -21233,6 +21739,11 @@
       "CreateFermentationLogDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "temperatureCelsius": {
             "type": "number",
             "example": 15.5,
@@ -21351,6 +21862,11 @@
       "CreateHarvestBatchDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "lotId": {
             "type": "string",
             "format": "uuid",
@@ -21538,6 +22054,11 @@
       "CreateLotCorrectionDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "target": {
             "$ref": "#/components/schemas/CorrectionTargetDto"
           },
@@ -21759,6 +22280,11 @@
       "CreateMaturityAnalysisDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "brixDegrees": {
             "type": "number",
             "example": 22.4,
@@ -21797,6 +22323,11 @@
       "CreatePhytoDecisionDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "decision": {
             "type": "string",
             "enum": [
@@ -21941,6 +22472,11 @@
       "CreateTerroirCorrectionDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "changes": {
             "type": "object",
             "additionalProperties": true,
@@ -21964,6 +22500,11 @@
       "CreateTerroirDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "parcelName": {
             "type": "string",
             "example": "Cuartel 4 - La Finca El Potrero",
@@ -22627,6 +23168,175 @@
           "reason"
         ]
       },
+      "DeviceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "example": "SM-A145M"
+          },
+          "osVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "14"
+          },
+          "appVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "1.0.0+12"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Teléfono báscula"
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "clockOffsetMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "revocations": {
+            "description": "Revocaciones vigentes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceRevocationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "installationId",
+          "platform",
+          "model",
+          "osVersion",
+          "appVersion",
+          "name",
+          "firstSeenAt",
+          "lastSeenAt",
+          "lastHeartbeatAt",
+          "clockOffsetMs",
+          "revocations"
+        ]
+      },
+      "DeviceOwnerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ana Pérez"
+          }
+        },
+        "required": [
+          "id",
+          "fullName"
+        ]
+      },
+      "DevicePendingDto": {
+        "type": "object",
+        "properties": {
+          "lotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "example": 3
+          },
+          "oldestPendingAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "reportedAt": {
+            "type": "string",
+            "example": "2026-11-30T12:05:00.000Z"
+          }
+        },
+        "required": [
+          "lotId",
+          "count",
+          "oldestPendingAt",
+          "reportedAt"
+        ]
+      },
+      "DeviceRevocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ORGANIZATION"
+            ],
+            "description": "`ALL`: la revocó la persona (todas las bodegas); `ORGANIZATION`: la dirección de una bodega"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "wipe": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "wipeConfirmedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "El teléfono confirmó el borrado"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "organizationId",
+          "wipe",
+          "reason",
+          "revokedAt",
+          "wipeConfirmedAt"
+        ]
+      },
       "DiscardLotDto": {
         "type": "object",
         "properties": {
@@ -23095,6 +23805,12 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "fermentationTankId": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
@@ -23156,6 +23872,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "fermentationTankId",
           "treatmentType",
           "additiveName",
@@ -23382,6 +24099,12 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "fermentationTankId": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
@@ -23426,6 +24149,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "fermentationTankId",
           "temperatureCelsius",
           "recordedAt",
@@ -23653,6 +24377,12 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "wineryId": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
@@ -23803,6 +24533,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "wineryId",
           "terroirId",
           "harvestBatchCode",
@@ -23874,6 +24605,81 @@
           "storage",
           "worker",
           "uptime"
+        ]
+      },
+      "HeartbeatDto": {
+        "type": "object",
+        "properties": {
+          "appVersion": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "1.0.0+12"
+          },
+          "clockOffsetMs": {
+            "type": "number",
+            "example": -1200,
+            "description": "Desfase del reloj del teléfono respecto al servidor, en milisegundos"
+          },
+          "pending": {
+            "maxItems": 500,
+            "description": "Pendientes por lote de la bodega activa. Reemplaza el resumen anterior del dispositivo en esta bodega; los elementos con `count: 0` no se guardan.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeartbeatPendingDto"
+            }
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "HeartbeatPendingDto": {
+        "type": "object",
+        "properties": {
+          "lotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Lote de los registros pendientes (`null` = registros sin lote). Un lote de otra bodega se descarta sin error."
+          },
+          "count": {
+            "type": "number",
+            "minimum": 0,
+            "example": 3
+          },
+          "oldestPendingAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "lotId",
+          "count",
+          "oldestPendingAt"
+        ]
+      },
+      "HeartbeatResponseDto": {
+        "type": "object",
+        "properties": {
+          "wipe": {
+            "type": "boolean",
+            "description": "Siempre `false` aquí: un dispositivo revocado recibe 401 `AUTH_DEVICE_REVOKED` antes"
+          },
+          "minSupportedVersion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Versión mínima de la app (B-10; `null` mientras no exista)"
+          },
+          "maxOfflineDays": {
+            "type": "number",
+            "example": 7,
+            "description": "Días sin conectar antes de tener que entrar de nuevo"
+          }
+        },
+        "required": [
+          "wipe",
+          "minSupportedVersion",
+          "maxOfflineDays"
         ]
       },
       "InspectionReportDto": {
@@ -24444,6 +25250,47 @@
           "lock"
         ]
       },
+      "LoginDeviceDto": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Generado por la app al instalarse (UUID v7). Se envía después en `X-Device-Id`."
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "SM-A145M"
+          },
+          "osVersion": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "14"
+          },
+          "appVersion": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "1.0.0+12"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Teléfono báscula"
+          }
+        },
+        "required": [
+          "installationId",
+          "platform"
+        ]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -24456,6 +25303,14 @@
             "type": "string",
             "example": "Password123!",
             "description": "Contraseña de la cuenta"
+          },
+          "device": {
+            "description": "Solo la app móvil (B-04): la sesión es `MOBILE`, el refresco viaja en el cuerpo (`tokens.refreshToken`) y no hay cookie. Solo personal de bodega.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoginDeviceDto"
+              }
+            ]
           }
         },
         "required": [
@@ -26562,6 +27417,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "harvestBatchId": {
             "type": "string",
             "format": "uuid"
@@ -26609,6 +27470,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "harvestBatchId",
           "brixDegrees",
           "ph",
@@ -27367,6 +28229,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
           "harvestBatchId": {
             "type": "string",
             "format": "uuid"
@@ -27420,6 +28288,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "harvestBatchId",
           "decision",
           "decidedAt",
@@ -30282,6 +31151,42 @@
           }
         }
       },
+      "RevokeOwnDeviceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Teléfono perdido"
+          },
+          "wipe": {
+            "type": "boolean",
+            "description": "El teléfono borra los datos de la app en el siguiente contacto"
+          }
+        },
+        "required": [
+          "wipe"
+        ]
+      },
+      "RevokeTeamDeviceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "example": "La persona dejó la bodega"
+          },
+          "wipe": {
+            "type": "boolean",
+            "description": "El teléfono borra los datos de ESTA bodega en el siguiente contacto"
+          }
+        },
+        "required": [
+          "reason",
+          "wipe"
+        ]
+      },
       "SaleState": {
         "type": "string",
         "enum": [
@@ -30813,6 +31718,11 @@
           "organizationId": {
             "type": "string",
             "example": "8d7e2c1a-4b5f-4c3d-9e8f-1a2b3c4d5e6f"
+          },
+          "refreshToken": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Solo la app móvil (sesión `MOBILE`, sin cookie): el refresco de la sesión. En una sesión web → 422 `VALIDATION_ERROR`, como antes."
           }
         },
         "required": [
@@ -30888,6 +31798,84 @@
           "by"
         ]
       },
+      "TeamDeviceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user": {
+            "$ref": "#/components/schemas/DeviceOwnerDto"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "osVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "appVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "clockOffsetMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "pending": {
+            "description": "Pendientes de ESTA bodega según el último latido",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevicePendingDto"
+            }
+          },
+          "revocation": {
+            "nullable": true,
+            "description": "Revocación vigente que afecta a esta bodega (de la dirección o de la propia persona)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRevocationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "user",
+          "platform",
+          "model",
+          "osVersion",
+          "appVersion",
+          "name",
+          "lastSeenAt",
+          "lastHeartbeatAt",
+          "clockOffsetMs",
+          "pending",
+          "revocation"
+        ]
+      },
       "TerroirResponseDto": {
         "type": "object",
         "properties": {
@@ -30917,6 +31905,12 @@
           "id": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+          },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
           "wineryId": {
             "type": "string",
@@ -31014,6 +32008,7 @@
         },
         "required": [
           "id",
+          "clientRecordId",
           "wineryId",
           "parcelName",
           "surfaceHectares",
@@ -32429,6 +33424,11 @@
       "UpdateTerroirDto": {
         "type": "object",
         "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
           "parcelName": {
             "type": "string",
             "example": "Cuartel 4 - La Finca El Potrero",

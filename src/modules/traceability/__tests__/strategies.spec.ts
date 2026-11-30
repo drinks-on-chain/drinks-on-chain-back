@@ -78,6 +78,8 @@ describe('Traceability Strategies & Factory', () => {
       doCertificateUrl: null,
       isActive: true,
       createdAt: new Date(),
+      clientRecordId: null,
+      clientPayloadHash: null,
     };
 
     const mockHarvestSingani = {
@@ -102,6 +104,8 @@ describe('Traceability Strategies & Factory', () => {
       lotId: null,
       terroirSnapshot: null,
       createdByMembershipId: null,
+      clientRecordId: null,
+      clientPayloadHash: null,
     };
 
     it('debe aprobar parcela y vendimia que cumplan requisitos D.O. Singani (>1600m y Moscatel)', () => {

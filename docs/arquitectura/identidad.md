@@ -57,7 +57,7 @@ sequenceDiagram
 ```
 
 - **Acceso**: JWT HS256 de **15 min** (`JWT_EXPIRES_IN`, recortado a 900 s aunque se configure más). Claims `sub`, `aud` (`STAFF` \| `CONSUMER`), `org`, `orgType`, `role`, `sid`, `jti` (los de compatibilidad `email`, `userRole`, `wineryId` y `memberRole` se retiraron en H1).
-- **Refresco**: `<sid>.<generación>.<secreto>`. El secreto inicial es aleatorio; cada rotación deriva el siguiente con `HMAC-SHA256(JWT_REFRESH_SECRET, "sid.gen+1.secreto")`. Solo se guarda el hash del vigente. Viaja en la cookie `doc_rt` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age`), sin `Secure` solo con `NODE_ENV=development` y origen `localhost`. **Solo** en la cookie: desde H1 no va en `tokens.refreshToken` ni se lee del cuerpo (`refresh` y `logout` no tienen cuerpo; `switch-organization` con `refreshToken` → 422).
+- **Refresco**: `<sid>.<generación>.<secreto>`. El secreto inicial es aleatorio; cada rotación deriva el siguiente con `HMAC-SHA256(JWT_REFRESH_SECRET, "sid.gen+1.secreto")`. Solo se guarda el hash del vigente. Viaja en la cookie `doc_rt` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age`), sin `Secure` solo con `NODE_ENV=development` y origen `localhost`. **Solo** en la cookie para la web: desde H1 no va en `tokens.refreshToken` ni se lee del cuerpo. La única excepción son las sesiones de la app móvil ([más abajo](#excepción-de-la-app-móvil-b-04-b-05)): en una sesión web, un `refreshToken` en el cuerpo de `refresh` → 401 `AUTH_REFRESH_INVALID` y en el de `switch-organization` → 422 `VALIDATION_ERROR` (como antes de B-04).
 - **Duración deslizante**: 7 días el personal (`SESSION_TTL_STAFF_DAYS`), 30 los consumidores (`SESSION_TTL_CONSUMER_DAYS`); cada rotación la renueva.
 - **Rotación y reutilización**: el refresco vigente rota. El inmediatamente anterior, presentado otra vez dentro del **periodo de gracia** (`REFRESH_GRACE_SECONDS`, 20 s), devuelve **el mismo par nuevo** (el refresco se recalcula por derivación; el acceso sale de Redis): dos pestañas renovando a la vez no cierran la sesión. Fuera de la gracia, o cualquier refresco más antiguo de la cadena → se revoca la sesión y **401 `AUTH_REFRESH_REUSED`**. Un refresco que no encaja en la cadena es **401 `AUTH_REFRESH_INVALID`** y no revoca nada (conocer un `sid` no permite cerrar la sesión de otro).
 - **Organización activa**: la última usada si sigue siendo utilizable (membresía `ACTIVE`, organización no `REVOKED`); si no, la primera utilizable (plataforma antes que bodega, y entre bodegas la más antigua); `null` si no hay. Si la sesión no tenía (p. ej. se abrió antes de unirse a una organización), la renovación toma la de por defecto.
@@ -84,8 +84,21 @@ Revocar = `sessions.revoked_at` + marca `auth:revoked:<sid>` en Redis durante la
 | Segundo factor restablecido por administración | Todas las de la persona | `MFA_RESET` |
 | Rol de plataforma cambiado | Las de esa persona con la plataforma activa | `ROLE_CHANGED` |
 | Sesión de plataforma sin segundo factor (abierta antes de la Ola 1) | Esa sesión, en su siguiente petición o renovación | `MFA_REQUIRED` |
+| Dispositivo de la app móvil revocado (B-05) | Por la persona: todas las del dispositivo; por la dirección: las del dispositivo con esa bodega activa | `DEVICE_REVOKED` |
 
 Los endpoints de bloqueo de la plataforma están en `/v1/platform/users/*` y `/v1/platform/accounts/*` (más abajo).
+
+### Excepción de la app móvil (B-04, B-05)
+
+La app nativa del personal de bodega no tiene un almacén de cookies seguro, así que sus sesiones llevan el refresco **en el cuerpo**. Es la única excepción a «solo en la cookie» de H1 y no cambia nada para la web, el ERP ni el back office.
+
+- **Login** con `device: { installationId, platform, model?, osVersion?, appVersion?, name? }`: sesión `client_type = MOBILE` ligada a su dispositivo (`sessions.device_id`), **sin** `Set-Cookie`, con `tokens.refreshToken` y `tokens.refreshExpiresAt`. Solo personal de bodega: un consumidor → 403 (después de validar la contraseña); quien exige segundo factor (plataforma) → 403 sin reto (la app no lo admite en esta fase). La organización activa es siempre una bodega (la última usada si lo es; si no, la primera activa).
+- **Renovación**: sin cookie, `POST /auth/refresh { refreshToken }` (leído a mano: el ERP sigue enviando `{}`). Solo se acepta para sesiones `MOBILE`; el refresco de una sesión web en el cuerpo → 401 `AUTH_REFRESH_INVALID`. Si llegan cookie y cuerpo gana la cookie. Misma rotación, gracia y reutilización. La rama de la respuesta (cookie o cuerpo) la decide el tipo de la sesión.
+- **Cambio de bodega**: la app envía `refreshToken` en el cuerpo de `switch-organization` (en una sesión web sigue dando 422, R3); solo a bodegas.
+- **Duración**: `SESSION_TTL_MOBILE_DAYS` (7 por defecto, 1–30), deslizante. Si el teléfono pasa más tiempo sin conectar, entra de nuevo; la cola local se conserva.
+- **`X-Device-Id`**: en cada petición de una sesión `MOBILE` el guard exige la instalación de la sesión (si falta o no coincide → 401 `AUTH_TOKEN_INVALID`) y que el dispositivo no esté revocado para la organización activa (→ 401 `AUTH_DEVICE_REVOKED` con `meta: { wipe, scope, organizationId }`). Deja `Device.id` en el contexto: la bitácora lo guarda en `sourceDeviceId`. Las sesiones web ignoran la cabecera.
+- **Dispositivos** (`devices`, uno por persona e instalación): `GET /v1/account/devices` y `POST /v1/account/devices/{id}/revoke` (la persona, todas las bodegas; un login nuevo la levanta); `GET /v1/team/devices` (OWNER, ENOLOGIST) y `POST /v1/team/devices/{id}/revoke` (OWNER; solo esa bodega; la levanta la dirección); `POST /v1/devices/current/heartbeat` (pendientes por lote, versión y desfase del reloj; sin bitácora) y `POST /v1/devices/current/wipe-confirmation` (pública, autentica a mano aunque la sesión esté revocada; 10/min por IP; siempre 204).
+- **Bloqueos**: en una sesión `MOBILE`, `AUTH_SESSION_REVOKED` por persona o membresía bloqueada lleva `details[0].meta.wipe` según el ajuste `movil.borrarAlBloquearMiembro` (por defecto `true`). En la web no cambia.
 
 ## Autorización (contrato O0 §6)
 

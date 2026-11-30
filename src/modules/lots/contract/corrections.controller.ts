@@ -31,6 +31,10 @@ import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { WineryScopedPaginationQueryDto } from '@shared/dto/pagination-query.dto';
 import { Idempotent } from '@shared/idempotency/idempotent.decorator';
 import {
+  ClientRecord,
+  type ClientRecordContext,
+} from '@shared/decorators/client-record.decorator';
+import {
   ApiErrorCodes,
   ApiLotNotFound,
   ApiPlatformReadOnly,
@@ -94,12 +98,14 @@ export class CorrectionsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateLotCorrectionDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
     return this.corrections.createForLot(
       wineryId,
       { id: user.id, role: user.role },
       id,
       dto,
+      client,
     );
   }
 
@@ -156,12 +162,14 @@ export class TerroirCorrectionsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateTerroirCorrectionDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
     return this.corrections.createForTerroir(
       wineryId,
       { id: user.id, role: user.role },
       id,
       dto,
+      client,
     );
   }
 }

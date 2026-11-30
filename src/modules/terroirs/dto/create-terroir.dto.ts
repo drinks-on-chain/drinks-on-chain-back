@@ -9,8 +9,12 @@ import {
   IsUrl,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
 
 export class CreateTerroirDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({
     example: 'Cuartel 4 - La Finca El Potrero',
     description: 'Nombre descriptivo de la parcela o cuartel',

@@ -80,8 +80,27 @@ import {
   DbClock,
   lockLotRow,
 } from '@modules/lots/trace-db';
+import {
+  ClientRecordColumns,
+  ClientRecordRequest,
+  RecordRefType,
+  resolveRecordRef,
+  withClientRecord,
+} from '@modules/lots/client-records';
 
 type Tx = Prisma.TransactionClient;
+
+/**
+ * Registros corregibles cuyo `target.id` puede ser el `clientRecordId` (B-01).
+ * El resto solo se crea en el ERP: su id es siempre el del servidor.
+ */
+const CLIENT_REF_TYPES: Partial<Record<CorrectionTargetType, RecordRefType>> = {
+  HARVEST_BATCH: 'HARVEST_BATCH',
+  MATURITY_ANALYSIS: 'MATURITY_ANALYSIS',
+  PHYTO_DECISION: 'PHYTO_DECISION',
+  FERMENTATION_LOG: 'FERMENTATION_LOG',
+  TREATMENT: 'TREATMENT',
+};
 type Values = Record<string, CorrectionValue>;
 
 export interface CorrectionChange {
@@ -92,6 +111,7 @@ export interface CorrectionChange {
 
 export interface CorrectionView {
   id: string;
+  clientRecordId: string | null;
   lotId: string | null;
   target: { type: CorrectionTargetType; id: string };
   kind: CorrectionKind;
@@ -148,11 +168,49 @@ export class CorrectionsService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * Corrección de un registro del lote. `target.id` admite el
+   * `clientRecordId` del registro corregido y un `clientRecordId` de la
+   * corrección ya registrado devuelve la existente (B-01).
+   */
   async createForLot(
     wineryId: string,
     user: { id: string; role: string | null },
     lotId: string,
     dto: CreateLotCorrectionDto,
+    client?: ClientRecordRequest,
+  ): Promise<CorrectionView> {
+    const refType = CLIENT_REF_TYPES[dto.target.type];
+    const targetId = refType
+      ? await resolveRecordRef(this.prisma, refType, wineryId, dto.target.id)
+      : dto.target.id;
+    return withClientRecord({
+      db: this.prisma,
+      type: 'TRACE_CORRECTION',
+      op: 'lotCorrection.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: lotId,
+      request: client,
+      fallbackBody: dto,
+      load: (id) => this.findView(id),
+      create: (columns) =>
+        this.createLotRecord(
+          wineryId,
+          user,
+          lotId,
+          { ...dto, target: { ...dto.target, id: targetId } },
+          columns,
+        ),
+    });
+  }
+
+  private async createLotRecord(
+    wineryId: string,
+    user: { id: string; role: string | null },
+    lotId: string,
+    dto: CreateLotCorrectionDto,
+    columns: ClientRecordColumns | null,
   ): Promise<CorrectionView> {
     const type = dto.target.type;
     if (type === 'TERROIR') {
@@ -215,6 +273,7 @@ export class CorrectionsService {
           reason,
           createdAt: clock.now,
           createdByMembershipId: membership?.id ?? null,
+          ...columns,
         },
       });
       const issues = await reevaluateLotIssues(tx, lot.id, {
@@ -278,8 +337,38 @@ export class CorrectionsService {
   async createForTerroir(
     wineryId: string,
     user: { id: string; role: string | null },
+    ref: string,
+    dto: CreateTerroirCorrectionDto,
+    client?: ClientRecordRequest,
+  ): Promise<CorrectionView> {
+    // `:id` admite el `clientRecordId` de la parcela (B-01)
+    const terroirId = await resolveRecordRef(
+      this.prisma,
+      'TERROIR',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'TRACE_CORRECTION',
+      op: 'terroirCorrection.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: terroirId,
+      request: client,
+      fallbackBody: dto,
+      load: (id) => this.findView(id),
+      create: (columns) =>
+        this.createTerroirRecord(wineryId, user, terroirId, dto, columns),
+    });
+  }
+
+  private async createTerroirRecord(
+    wineryId: string,
+    user: { id: string; role: string | null },
     terroirId: string,
     dto: CreateTerroirCorrectionDto,
+    columns: ClientRecordColumns | null,
   ): Promise<CorrectionView> {
     const values = parseBody('TERROIR', 'AMEND', dto.changes);
     const reason = dto.reason.trim();
@@ -358,6 +447,7 @@ export class CorrectionsService {
           reason,
           createdAt: clock.now,
           createdByMembershipId: membership?.id ?? null,
+          ...columns,
         },
       });
 
@@ -1845,6 +1935,7 @@ function toCorrectionView(
 ): CorrectionView {
   return {
     id: row.id,
+    clientRecordId: row.clientRecordId,
     lotId: row.lotId,
     target: { type: row.targetType as CorrectionTargetType, id: row.targetId },
     kind: row.kind as CorrectionKind,

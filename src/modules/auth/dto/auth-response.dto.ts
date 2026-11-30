@@ -53,6 +53,19 @@ export class AuthTokensDto {
     description: 'Vida del token de acceso en segundos',
   })
   expiresIn!: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo en sesiones de la app móvil (B-04): el refresco viaja en el cuerpo y la app lo guarda en Keystore/Keychain. En la web nunca aparece (va en la cookie `doc_rt`).',
+  })
+  refreshToken?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Solo en sesiones de la app móvil: caducidad deslizante del refresco',
+  })
+  refreshExpiresAt?: string;
 }
 
 /**

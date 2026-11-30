@@ -11,6 +11,10 @@ import {
 } from 'class-validator';
 import { TraceActorDto } from '@modules/lots/dto/lot.dto';
 import { JSON_VALUE_SCHEMA } from '@shared/dto/json-value.schema';
+import {
+  ClientRecordIdInput,
+  ClientRecordIdOutput,
+} from '@shared/dto/client-record-id.dto';
 
 /** Registros que admiten corrección compensatoria (contrato O2 §9). */
 export const CORRECTION_TARGET_TYPES = [
@@ -55,6 +59,9 @@ export class CorrectionTargetDto {
 }
 
 export class CreateLotCorrectionDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({ type: () => CorrectionTargetDto })
   @ValidateNested()
   @Type(() => CorrectionTargetDto)
@@ -90,6 +97,9 @@ export class CreateLotCorrectionDto {
 }
 
 export class CreateTerroirCorrectionDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
@@ -127,6 +137,9 @@ export class CorrectionChangeDto {
 export class CorrectionDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @ClientRecordIdOutput()
+  clientRecordId!: string | null;
 
   @ApiProperty({
     type: String,

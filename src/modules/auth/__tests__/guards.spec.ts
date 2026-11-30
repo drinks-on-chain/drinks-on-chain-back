@@ -27,6 +27,7 @@ const settings = (enforce = false): SessionSettings => ({
   accessTokenTtlSeconds: 900,
   staffSessionTtlSeconds: 7 * 86400,
   consumerSessionTtlSeconds: 30 * 86400,
+  mobileSessionTtlSeconds: 7 * 86400,
   refreshGraceSeconds: 20,
   nodeEnv: 'test',
   enforceActiveOrganization: enforce,
@@ -263,7 +264,7 @@ describe('TenantGuard (bodega de la petición)', () => {
 describe('AccessTokenGuard (acceso válido + sesión viva)', () => {
   const accessTokens = { verify: jest.fn() };
   const revocations = {
-    isRevoked: jest.fn(),
+    reason: jest.fn(),
     markRevoked: jest.fn(),
   };
   const sessions = { revoke: jest.fn() };
@@ -302,7 +303,7 @@ describe('AccessTokenGuard (acceso válido + sesión viva)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    revocations.isRevoked.mockResolvedValue(false);
+    revocations.reason.mockResolvedValue(null);
     accessTokens.verify.mockResolvedValue(claims);
     prisma.session.findUnique.mockResolvedValue(liveSession());
   });
@@ -333,7 +334,7 @@ describe('AccessTokenGuard (acceso válido + sesión viva)', () => {
   });
 
   it('sid en la lista de revocación de Redis → 401 sin tocar la base', async () => {
-    revocations.isRevoked.mockResolvedValue(true);
+    revocations.reason.mockResolvedValue('LOGOUT');
     await expect(
       guard().canActivate(httpContext(request('Bearer t'))),
     ).rejects.toMatchObject({ errorCode: 'AUTH_SESSION_REVOKED' });
@@ -341,7 +342,7 @@ describe('AccessTokenGuard (acceso válido + sesión viva)', () => {
   });
 
   it('sin Redis decide la base: sesión revocada → 401 y repone la marca', async () => {
-    revocations.isRevoked.mockResolvedValue(null);
+    revocations.reason.mockResolvedValue(null);
     prisma.session.findUnique.mockResolvedValue({
       ...liveSession(),
       revokedAt: new Date(),

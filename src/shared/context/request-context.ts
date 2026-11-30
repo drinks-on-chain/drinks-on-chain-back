@@ -24,6 +24,8 @@ export const CLIENT_APPS = [
   'PUBLIC',
   'API',
   'WORKER',
+  /** App nativa del personal de bodega (B-05). */
+  'MOBILE',
 ] as const;
 export type ClientApp = (typeof CLIENT_APPS)[number];
 
@@ -50,7 +52,7 @@ export interface RequestContext {
   audience: Audience | null;
   /** Nombre de la persona, para la bitácora (se guarda desnormalizado). */
   userFullName?: string | null;
-  /** Dispositivo (POS), cuando exista. */
+  /** Dispositivo (`Device.id` de la app móvil, B-05; POS cuando exista). */
   deviceId?: string | null;
 }
 

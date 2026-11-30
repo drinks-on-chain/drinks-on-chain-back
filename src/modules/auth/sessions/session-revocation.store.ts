@@ -85,6 +85,24 @@ export class SessionRevocationStore {
     }
   }
 
+  /**
+   * Motivo de la revocación anotada en Redis (el valor de la clave), o
+   * `null` si no está revocada o Redis no respondió (decide la base).
+   */
+  async reason(sessionId: string): Promise<string | null> {
+    try {
+      return await withTimeout(
+        this.redis.get(SessionKeys.revoked(sessionId)),
+        REDIS_TIMEOUT_MS,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Lista de revocación no disponible: ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
+
   /** Acceso emitido en la rotación a la generación `generation`. */
   async saveGraceAccess(
     sessionId: string,

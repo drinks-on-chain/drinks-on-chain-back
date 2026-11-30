@@ -2,6 +2,26 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: clientRecordId, dispositivos y sesión nativa (B-01, B-05, B-04)
+
+Adaptación del backend para la app móvil del personal de bodega. Todos los cambios son aditivos: el ERP, el back office y el pasaporte no cambian, la huella de los expedientes cerrados es la misma y `openapi.json` solo gana propiedades y rutas.
+
+### Añadido
+
+- **B-01 · `clientRecordId` persistente.** Campo opcional (UUID, la app genera v7) en el alta de parcela, pesaje, análisis de madurez, dictamen, lectura, tratamiento y correcciones (de lote y de parcela). Reenviar el mismo id, aunque pasen meses, devuelve el registro tal como está hoy (201 + `Idempotent-Replayed: true`) sin escribir nada (ni bitácora, ni eventos, ni `lot.updatedAt`) y sin volver a aplicar las reglas; el mismo id con otro cuerpo o con otro padre → 409 `CLIENT_RECORD_ID_REUSED` (`meta.existingId`). Las rutas y campos que apuntan a un padre (`:id` del pesaje, `terroirId`, `target.id` de una corrección, `:id` de la parcela) aceptan el id del servidor o el `clientRecordId`. Las respuestas devuelven `clientRecordId` (o `null`).
+- **B-05 · Dispositivos.** Tablas `devices`, `device_revocations` y `device_pending_summaries`; rutas `/v1/account/devices`, `/v1/team/devices` y `/v1/devices/current/{heartbeat,wipe-confirmation}`; `X-Device-Id` comprobado en el guard de acceso para las sesiones móviles; `sourceDeviceId` real en la bitácora; `MOBILE` en `X-Client-App`; acciones `DEVICE_REGISTERED` y `DEVICE_REVOKED`; código `AUTH_DEVICE_REVOKED`; ajuste `movil.borrarAlBloquearMiembro`; límite `RATE_LIMIT_DEVICE_WIPE_PER_MINUTE` (10).
+- **B-04 · Sesión nativa.** `device` en el login abre una sesión `MOBILE` con el refresco en el cuerpo (sin cookie); renovación y cambio de bodega con `refreshToken` en el cuerpo solo para esas sesiones; `SESSION_TTL_MOBILE_DAYS` (7). Detalle en [identidad](docs/arquitectura/identidad.md#excepción-de-la-app-móvil-b-04-b-05).
+
+### Migraciones
+
+- `20261130100000_movil_b01_client_record_id`: `winery_id` (relleno desde el padre y `NOT NULL`) en `fermentation_logs`, `enological_treatments`, `maturity_analyses` y `phyto_decisions`; `client_record_id` y `client_payload_hash` con índice único `(winery_id, client_record_id)` en las siete tablas de captura. Se aplica antes de arrancar el código nuevo (si no se puede garantizar, separar los `SET NOT NULL`).
+- `20261130110000_movil_b05_dispositivos`: tablas de dispositivos y `sessions.client_type` (`WEB` por defecto) y `sessions.device_id`.
+
+### Pendiente fuera de este cambio
+
+- `lot_attachments` todavía sin `clientRecordId`: llega con B-07 (que añade su `winery_id`).
+- `@drinks-on-chain/mocks`: añadir `MOBILE` a `sourceApp`, la clave `movil.borrarAlBloquearMiembro` y `AUTH_DEVICE_REVOKED`/`CLIENT_RECORD_ID_REUSED` en `rule-violations.ts` del ERP.
+
 ## Sin publicar · Dependencias con avisos de seguridad
 
 - `joi` 17.13.9 y `nodemailer` 10.1.4 o superior; `pnpm.overrides` para las transitivas: `multer` ≥ 2.5.0 (Nest), `body-parser` ≥ 2.4.0 y `qs` ≥ 6.16.1 (Express), `follow-redirects` ≥ 1.16.2 (axios del SDK de Stellar) y `js-yaml` ≥ 5.4.1 (Swagger). La auditoría de la CI (`pnpm audit --prod --audit-level high`) vuelve a pasar.

@@ -8,6 +8,7 @@ import {
   MaturityAnalysisResponseDto,
   PhytoDecisionResponseDto,
 } from './phyto-decision.dto';
+import { ClientRecordIdOutput } from '@shared/dto/client-record-id.dto';
 
 /** La parcela tal como era al pesar (§3.2). */
 export class TerroirSnapshotDto {
@@ -30,6 +31,9 @@ export class TerroirSnapshotDto {
 export class HarvestBatchResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   id!: string;
+
+  @ClientRecordIdOutput()
+  clientRecordId!: string | null;
 
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   wineryId!: string;

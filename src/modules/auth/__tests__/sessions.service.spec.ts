@@ -21,6 +21,7 @@ const settings: SessionSettings = {
   accessTokenTtlSeconds: 900,
   staffSessionTtlSeconds: 7 * 86400,
   consumerSessionTtlSeconds: 30 * 86400,
+  mobileSessionTtlSeconds: 7 * 86400,
   refreshGraceSeconds: 20,
   nodeEnv: 'test',
   enforceActiveOrganization: false,
@@ -43,6 +44,8 @@ function sessionRow(overrides: Partial<Session> = {}): Session {
     revokedReason: null,
     ip: null,
     userAgent: null,
+    clientType: 'WEB',
+    deviceId: null,
     ...overrides,
   };
 }

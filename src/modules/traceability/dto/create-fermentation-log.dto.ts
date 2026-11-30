@@ -7,8 +7,12 @@ import {
   IsPositive,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
 
 export class CreateFermentationLogDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({
     example: 15.5,
     description: 'Temperatura del mosto/líquido en grados Celsius (°C)',

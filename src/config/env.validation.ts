@@ -71,6 +71,8 @@ export const envValidationSchema = Joi.object({
   // código (src/modules/auth/sessions/session.config.ts).
   SESSION_TTL_STAFF_DAYS: Joi.number().integer().min(1).max(90).optional(),
   SESSION_TTL_CONSUMER_DAYS: Joi.number().integer().min(1).max(365).optional(),
+  // App móvil (B-04): días sin conectar antes de pedir entrar de nuevo
+  SESSION_TTL_MOBILE_DAYS: Joi.number().integer().min(1).max(30).optional(),
   REFRESH_GRACE_SECONDS: Joi.number().integer().min(1).max(120).optional(),
   // SE-05: 403 ORG_NOT_ACTIVE en el ERP con la bodega no ACTIVE (Ola 1)
   FEATURE_ENFORCE_ACTIVE_ORG: Joi.boolean().optional(),
@@ -172,6 +174,8 @@ export const envValidationSchema = Joi.object({
     .integer()
     .min(1)
     .optional(),
+  // App móvil (B-05): confirmación pública del borrado remoto, por IP
+  RATE_LIMIT_DEVICE_WIPE_PER_MINUTE: Joi.number().integer().min(1).optional(),
   PASSPORT_MISS_LIMIT: Joi.number().integer().min(1).optional(),
   PASSPORT_MISS_WINDOW_SECONDS: Joi.number().integer().min(1).optional(),
   // Lista de espera (contrato O1b §1): inscripciones por minuto y por hora

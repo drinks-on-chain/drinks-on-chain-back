@@ -9,8 +9,12 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TreatmentTypeEnum } from '@prisma/client';
+import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
 
 export class CreateEnologicalTreatmentDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiProperty({
     enum: TreatmentTypeEnum,
     example: TreatmentTypeEnum.SO2_ADDITION,

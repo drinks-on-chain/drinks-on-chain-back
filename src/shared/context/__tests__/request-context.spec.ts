@@ -30,6 +30,7 @@ describe('RequestContext', () => {
   it('X-Client-App: valores conocidos, WORKER y desconocidos → API, ausente → null', () => {
     expect(parseClientApp('erp')).toBe('ERP');
     expect(parseClientApp(['BACKOFFICE'])).toBe('BACKOFFICE');
+    expect(parseClientApp('mobile')).toBe('MOBILE');
     expect(parseClientApp('WORKER')).toBe('API');
     expect(parseClientApp('hacker')).toBe('API');
     expect(parseClientApp(undefined)).toBeNull();

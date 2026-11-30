@@ -1,8 +1,10 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   AudienceEnum,
+  Device,
   MembershipStatusEnum,
   OrganizationStatusEnum,
+  SessionClientTypeEnum,
   User,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -36,6 +38,29 @@ import { parseRefreshToken } from './sessions/refresh-token';
 import { LoginAttemptsService } from './rate-limit/login-attempts.service';
 import { MfaChallengeBody, MfaPassed, MfaService } from './mfa/mfa.service';
 import type { IssuedSession } from './sessions/session-response';
+import { revokedSessionError } from './sessions/session-revoked-error';
+import { DeviceRegistryService } from '@modules/devices/device-registry.service';
+import { setRequestContext } from '@shared/context/request-context';
+import type { LoginDeviceDto } from './dto/login.dto';
+
+/** Por dónde llegó el refresco de una renovación (B-04). */
+export type RefreshSource = 'cookie' | 'body';
+
+/** 403 de la app móvil: solo personal de bodega y sin segundo factor (B-04). */
+function mobileForbidden(message: string): AppException {
+  return new AppException(
+    403,
+    ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+    message,
+  );
+}
+
+function refreshInvalid(): AppException {
+  return sessionUnauthorized(
+    ErrorCode.AUTH_REFRESH_INVALID,
+    'Token de renovación ausente o inválido',
+  );
+}
 
 /**
  * Hash bcrypt de un valor aleatorio descartado: si el correo no existe se
@@ -84,6 +109,26 @@ type SessionUser = Pick<
   | 'lastOrganizationId'
 >;
 
+/**
+ * Bodega activa de una sesión de la app móvil: la última usada si es una
+ * bodega con membresía utilizable; si no, la primera membresía activa de
+ * bodega; `null` si no tiene ninguna.
+ */
+export function pickWineryOrganization(
+  memberships: readonly MembershipView[],
+  lastOrganizationId: string | null,
+): string | null {
+  const usable = memberships.filter(
+    (m) => m.organizationType === 'WINERY' && isUsableMembership(m),
+  );
+  return (
+    usable.find((m) => m.organizationId === lastOrganizationId)
+      ?.organizationId ??
+    usable[0]?.organizationId ??
+    null
+  );
+}
+
 export function audienceFor(
   memberships: readonly MembershipView[],
 ): AudienceEnum {
@@ -106,6 +151,7 @@ export class AuthService {
     private readonly memberships: MembershipsService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly mfa: MfaService,
+    private readonly devices: DeviceRegistryService,
   ) {}
 
   /**
@@ -193,6 +239,9 @@ export class AuthService {
     await this.loginAttempts.recordSuccess(email);
 
     const memberships = await this.memberships.listForUser(user.id);
+    if (dto.device) {
+      return this.loginFromApp(user, memberships, dto.device, client);
+    }
     if (requiresMfa(memberships)) {
       const body = await this.mfa.startChallenge(user, { client });
       this.logger.log(`Segundo factor pedido a ${user.id}`);
@@ -200,6 +249,61 @@ export class AuthService {
     }
     const issued = await this.openSession(user, memberships, client);
     this.logger.log(`Sesión abierta para ${user.id}`);
+    return { kind: 'session', issued };
+  }
+
+  /**
+   * Login de la app móvil (B-04), con la contraseña ya comprobada (así un 403
+   * no revela si la cuenta existe):
+   * - solo personal de bodega: un consumidor → 403;
+   * - sin segundo factor en esta fase: quien lo exige (plataforma) → 403, sin
+   *   iniciar el reto;
+   * - la organización activa es siempre una bodega (la última usada si lo
+   *   es; si no, la primera membresía activa de bodega);
+   * - registra o reactiva el dispositivo (B-05) y abre una sesión `MOBILE`.
+   */
+  private async loginFromApp(
+    user: SessionUser,
+    memberships: MembershipView[],
+    device: LoginDeviceDto,
+    client: ClientInfo,
+  ): Promise<LoginOutcome> {
+    if (audienceFor(memberships) === AudienceEnum.CONSUMER) {
+      throw mobileForbidden(
+        'La app móvil es solo para el personal de las bodegas',
+      );
+    }
+    if (requiresMfa(memberships)) {
+      throw mobileForbidden(
+        'La app móvil todavía no admite el segundo factor: usa la web',
+      );
+    }
+    const wineryId = pickWineryOrganization(
+      memberships,
+      user.lastOrganizationId,
+    );
+    if (!wineryId) {
+      throw mobileForbidden(
+        'La app móvil es solo para el personal de las bodegas',
+      );
+    }
+    const registered = await this.devices.registerForLogin(user.id, wineryId, {
+      installationId: device.installationId,
+      platform: device.platform,
+      model: device.model,
+      osVersion: device.osVersion,
+      appVersion: device.appVersion,
+      name: device.name,
+    });
+    // La entrada AUTH_LOGIN_SUCCEEDED lleva el dispositivo (sourceDeviceId)
+    setRequestContext({ deviceId: registered.id });
+    const issued = await this.openSession(user, memberships, client, {
+      preferredOrganizationId: wineryId,
+      device: registered,
+    });
+    this.logger.log(
+      `Sesión móvil abierta para ${user.id} (dispositivo ${registered.id})`,
+    );
     return { kind: 'session', issued };
   }
 
@@ -262,10 +366,21 @@ export class AuthService {
 
   /**
    * Renovación rotativa (contrato O0 §5): el refresco llega en la cookie
-   * `doc_rt`; se rota siempre y se responde como el login.
+   * `doc_rt`; se rota siempre y se responde como el login. Por el cuerpo
+   * (`source: 'body'`) solo se aceptan sesiones de la app móvil (B-04): una
+   * sesión web → 401 `AUTH_REFRESH_INVALID`, sin rotar ni revelar nada.
    */
-  async refresh(rawRefreshToken: string | null): Promise<IssuedSession> {
+  async refresh(
+    rawRefreshToken: string | null,
+    source: RefreshSource = 'cookie',
+  ): Promise<IssuedSession> {
     const validated = await this.sessions.validateRefresh(rawRefreshToken);
+    if (
+      source === 'body' &&
+      validated.session.clientType !== SessionClientTypeEnum.MOBILE
+    ) {
+      throw refreshInvalid();
+    }
     const { user, memberships } = await this.loadLiveSessionOwner(validated);
 
     let activeOrganizationId = validated.session.activeOrganizationId;
@@ -322,6 +437,13 @@ export class AuthService {
       );
     }
 
+    // La app móvil solo trabaja con bodegas (B-04)
+    if (
+      principal.clientType === 'MOBILE' &&
+      membership.organizationType !== 'WINERY'
+    ) {
+      throw mobileForbidden('La app móvil solo trabaja con bodegas');
+    }
     if (membership.organizationType === 'PLATFORM') {
       const current = await this.sessions.findById(principal.sessionId);
       if (!current?.mfaVerifiedAt) {
@@ -410,6 +532,8 @@ export class AuthService {
     options: {
       mfaVerified?: boolean;
       preferredOrganizationId?: string | null;
+      /** Sesión de la app móvil con su dispositivo (B-04). */
+      device?: Device;
     } = {},
   ): Promise<IssuedSession> {
     const audience = audienceFor(memberships);
@@ -427,6 +551,7 @@ export class AuthService {
       activeOrganizationId,
       client,
       mfaVerified,
+      device: options.device ?? null,
     });
     await this.prisma.user.update({
       where: { id: user.id },
@@ -451,7 +576,12 @@ export class AuthService {
         accessToken,
       ),
       refreshToken,
-      cookieMaxAgeSeconds: this.sessions.ttlSecondsFor(audience),
+      cookieMaxAgeSeconds: this.sessions.ttlSecondsFor(
+        audience,
+        session.clientType,
+      ),
+      clientType: session.clientType,
+      refreshExpiresAt: session.expiresAt,
     };
   }
 
@@ -469,9 +599,11 @@ export class AuthService {
     });
     if (!user || !user.isActive) {
       await this.sessions.revoke(session.id, RevocationReason.USER_BLOCKED);
-      throw sessionUnauthorized(
-        ErrorCode.AUTH_SESSION_REVOKED,
-        'La sesión fue revocada',
+      // Sesión móvil: con `meta.wipe` (B-05); web: como siempre
+      throw await revokedSessionError(
+        this.prisma,
+        session,
+        RevocationReason.USER_BLOCKED,
       );
     }
     const memberships = await this.memberships.listForUser(user.id);
@@ -484,9 +616,10 @@ export class AuthService {
           session.id,
           RevocationReason.MEMBERSHIP_BLOCKED,
         );
-        throw sessionUnauthorized(
-          ErrorCode.AUTH_SESSION_REVOKED,
-          'La sesión fue revocada',
+        throw await revokedSessionError(
+          this.prisma,
+          session,
+          RevocationReason.MEMBERSHIP_BLOCKED,
         );
       }
     }
@@ -545,7 +678,12 @@ export class AuthService {
         accessToken,
       ),
       refreshToken,
-      cookieMaxAgeSeconds: this.sessions.ttlSecondsFor(audience),
+      cookieMaxAgeSeconds: this.sessions.ttlSecondsFor(
+        audience,
+        session.clientType,
+      ),
+      clientType: session.clientType,
+      refreshExpiresAt: session.expiresAt,
     };
   }
 

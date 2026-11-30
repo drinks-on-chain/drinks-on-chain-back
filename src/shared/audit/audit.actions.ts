@@ -14,6 +14,10 @@ export const AuditAction = {
   MFA_LOCKED: 'MFA_LOCKED',
   MFA_RECOVERY_CODE_USED: 'MFA_RECOVERY_CODE_USED',
   MFA_RESET: 'MFA_RESET',
+  /** Primera vez que se ve una instalación de la app móvil de una persona (B-05). */
+  DEVICE_REGISTERED: 'DEVICE_REGISTERED',
+  /** Dispositivo revocado por la persona (todas las bodegas) o por la dirección (una). */
+  DEVICE_REVOKED: 'DEVICE_REVOKED',
 
   // Cuenta
   USER_CREATED: 'USER_CREATED',

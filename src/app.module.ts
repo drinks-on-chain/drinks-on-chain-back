@@ -40,6 +40,7 @@ import { PlatformUsersModule } from './modules/platform-users/platform-users.mod
 import { WineryManagementModule } from './modules/winery-management/winery-management.module';
 import { WineryApplicationsModule } from './modules/winery-applications/winery-applications.module';
 import { TeamModule } from './modules/team/team.module';
+import { DevicesModule } from './modules/devices/devices.module';
 import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { ChainModule } from './modules/chain/chain.module';
 import { TokenizationModule } from './modules/tokenization/tokenization.module';
@@ -80,6 +81,7 @@ import { TokenizationModule } from './modules/tokenization/tokenization.module';
     WineryManagementModule,
     WineryApplicationsModule,
     TeamModule,
+    DevicesModule,
     WaitlistModule,
     ChainModule,
     TokenizationModule,

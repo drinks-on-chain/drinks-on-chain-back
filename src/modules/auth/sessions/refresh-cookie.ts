@@ -86,3 +86,22 @@ export function readCookie(req: Request, name: string): string | null {
 export function readRefreshToken(req: Request): string | null {
   return readCookie(req, REFRESH_COOKIE);
 }
+
+/** Longitud máxima de un refresco enviado en el cuerpo. */
+export const MAX_BODY_REFRESH_LENGTH = 512;
+
+/**
+ * Refresco en el cuerpo (`{ refreshToken }`): solo lo usan las sesiones de la
+ * app móvil (B-04). Se lee a mano, sin DTO estricto: el ERP envía `{}` (o lo
+ * que sea) en `POST /v1/auth/refresh` y no se le puede romper.
+ */
+export function readMobileRefreshToken(req: Request): string | null {
+  const body: unknown = req.body;
+  if (typeof body !== 'object' || body === null) return null;
+  const value = (body as Record<string, unknown>).refreshToken;
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_BODY_REFRESH_LENGTH
+    ? value
+    : null;
+}

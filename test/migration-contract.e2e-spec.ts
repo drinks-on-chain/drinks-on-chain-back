@@ -331,8 +331,11 @@ describe('Migración contract del cierre H2 (o2_contraer_h2)', () => {
         'bottling_batches_winery_id_fkey',
         'enological_treatments_authorized_by_member_id_fkey',
         'enological_treatments_fermentation_tank_id_fkey',
+        // App móvil (B-01): bodega denormalizada desde el tanque, también RESTRICT
+        'enological_treatments_winery_id_fkey',
         'fermentation_logs_fermentation_tank_id_fkey',
         'fermentation_logs_recorded_by_user_id_fkey',
+        'fermentation_logs_winery_id_fkey',
         'fermentation_tanks_harvest_batch_id_fkey',
         'fermentation_tanks_winery_id_fkey',
         'harvest_batches_certified_by_member_id_fkey',

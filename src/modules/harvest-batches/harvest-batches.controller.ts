@@ -34,6 +34,10 @@ import {
 import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { ApiPaginatedResponse } from '@shared/decorators/api-paginated-response.decorator';
 import { Idempotent } from '@shared/idempotency/idempotent.decorator';
+import {
+  ClientRecord,
+  type ClientRecordContext,
+} from '@shared/decorators/client-record.decorator';
 import { ApiErrorResponseDto } from '@shared/dto/api-error-response.dto';
 import { PaginationQueryDto } from '@shared/dto/pagination-query.dto';
 import {
@@ -94,11 +98,13 @@ export class HarvestBatchesController {
     @TenantId() wineryId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateHarvestBatchDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
     return this.harvestBatchesService.create(
       wineryId,
       { id: user.id, role: user.role },
       dto,
+      client,
     );
   }
 
@@ -165,8 +171,15 @@ export class HarvestBatchesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreatePhytoDecisionDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
-    return this.harvestBatchesService.decide(wineryId, id, user.id, dto);
+    return this.harvestBatchesService.decide(
+      wineryId,
+      id,
+      user.id,
+      dto,
+      client,
+    );
   }
 
   @Get(':id/phyto-decisions')
@@ -212,12 +225,14 @@ export class HarvestBatchesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateMaturityAnalysisDto,
+    @ClientRecord() client: ClientRecordContext,
   ) {
     return this.harvestBatchesService.addMaturityAnalysis(
       wineryId,
       id,
       user.id,
       dto,
+      client,
     );
   }
 

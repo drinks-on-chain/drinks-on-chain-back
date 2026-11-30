@@ -191,6 +191,7 @@ export async function seedDemoLots(
         data: analyses.map((m) => ({
           id: m.id,
           harvestBatchId: h.id,
+          wineryId: h.wineryId,
           brixDegrees: m.brixDegrees,
           ph: m.ph,
           acidityGl: m.acidityGl,
@@ -210,6 +211,7 @@ export async function seedDemoLots(
           return {
             id: d.id,
             harvestBatchId: h.id,
+            wineryId: h.wineryId,
             decision: d.decision,
             decidedAt: date(d.decidedAt),
             recordedAt: date(d.recordedAt),
@@ -394,6 +396,7 @@ export async function seedDemoLots(
           data: logs.map((l) => ({
             id: l.id,
             fermentationTankId: t.id,
+            wineryId: t.wineryId,
             temperatureCelsius: l.temperatureCelsius,
             specificGravity: l.specificGravity,
             phValue: l.phValue,
@@ -418,6 +421,7 @@ export async function seedDemoLots(
           data: treatments.map((r) => ({
             id: r.id,
             fermentationTankId: t.id,
+            wineryId: t.wineryId,
             treatmentType: r.treatmentType,
             additiveName: r.additiveName,
             additiveSupplier: r.additiveSupplier,

@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { ThrottlerOptions } from '@nestjs/throttler';
 import {
   AUTH_THROTTLER,
+  DEVICE_WIPE_THROTTLER,
   GLOBAL_THROTTLER,
   PASSPORT_THROTTLER,
   PUBLIC_WINERIES_THROTTLER,
@@ -31,14 +32,28 @@ const skips = (throttler: ThrottlerOptions, controller: string) =>
   throttler.skipIf?.(contextOf(controller)) ?? false;
 
 describe('límites de peticiones (SE-06, IAM-07, PUB-05)', () => {
-  it('cuatro límites por minuto: global, auth, pasaporte y perfiles públicos', () => {
+  it('cinco límites por minuto: global, auth, pasaporte, perfiles públicos y borrado remoto', () => {
     const list = options();
     expect(list.map((t) => [t.name, t.limit, t.ttl])).toEqual([
       [GLOBAL_THROTTLER, 300, 60_000],
       [AUTH_THROTTLER, 20, 60_000],
       [PASSPORT_THROTTLER, 60, 60_000],
       [PUBLIC_WINERIES_THROTTLER, 120, 60_000],
+      [DEVICE_WIPE_THROTTLER, 10, 60_000],
     ]);
+  });
+
+  it('borrado remoto (B-05): 10/min por IP solo en la confirmación', () => {
+    const wipe = named(options(), DEVICE_WIPE_THROTTLER);
+    expect(
+      wipe.skipIf?.(contextOf('CurrentDeviceController', 'confirmWipe')),
+    ).toBe(false);
+    expect(
+      wipe.skipIf?.(contextOf('CurrentDeviceController', 'heartbeat')),
+    ).toBe(true);
+    expect(wipe.skipIf?.(contextOf('AuthController', 'confirmWipe'))).toBe(
+      true,
+    );
   });
 
   it('pasaporte: 60/min por IP solo en sus rutas, con un contador común (contrato O2 §12.4)', () => {

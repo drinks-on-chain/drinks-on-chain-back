@@ -20,6 +20,7 @@ import {
   ApiPropertyOptional,
 } from '@nestjs/swagger';
 import { CreateLotDto } from '@modules/lots/dto/lot.dto';
+import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
 
 /** Análisis de madurez (§3.3): Brix 0–40, pH 2–5, acidez 0–30 g/L. */
 export class MaturityInputDto {
@@ -56,6 +57,9 @@ export class MaturityInputDto {
 }
 
 export class CreateHarvestBatchDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description:

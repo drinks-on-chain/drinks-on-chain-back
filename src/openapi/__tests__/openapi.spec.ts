@@ -83,6 +83,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
 
   describe('listas (contrato O0 §2)', () => {
     const COLLECTIONS = [
+      'GET /v1/account/devices',
       'GET /v1/bottling',
       'GET /v1/collections',
       'GET /v1/collections/{id}/tokens',
@@ -118,6 +119,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       'GET /v1/platform/winery-applications',
       'GET /v1/production-batches',
       'GET /v1/public/wineries',
+      'GET /v1/team/devices',
       'GET /v1/terroirs',
       'GET /v1/tokenization-requests',
       'GET /v1/wine-aging',
@@ -210,6 +212,8 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       'POST /v1/auth/reset-password',
       'POST /v1/auth/signup',
       'POST /v1/auth/verify-email',
+      // App móvil (B-05): autentica a mano con la sesión ya revocada
+      'POST /v1/devices/current/wipe-confirmation',
       'POST /v1/public/waitlist',
       'POST /v1/public/winery-applications',
       'POST /v1/public/winery-applications/verify',
@@ -297,7 +301,9 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       .map(key)
       .sort();
     expect(idempotent).toEqual([
+      'POST /v1/account/devices/{id}/revoke',
       'POST /v1/bottle-codes/{code}/void',
+      'POST /v1/devices/current/heartbeat',
       'POST /v1/fermentation-tanks',
       'POST /v1/fermentation-tanks/{id}/clean',
       'POST /v1/fermentation-tanks/{id}/complete',
@@ -329,6 +335,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       'POST /v1/production-batches/distillation',
       'POST /v1/production-batches/{id}/close',
       'POST /v1/production-batches/{id}/discard',
+      'POST /v1/team/devices/{id}/revoke',
       'POST /v1/terroirs',
       'POST /v1/terroirs/{id}/corrections',
       'POST /v1/tokenization-requests/{id}/resubmit',
@@ -365,11 +372,18 @@ describe('Contrato OpenAPI (OPS-12)', () => {
     });
 
     it('la sesión no lleva el refresco en el cuerpo ni los campos de compatibilidad', () => {
-      expect(Object.keys(schema('AuthTokensDto').properties ?? {})).toEqual([
+      // Excepción de la app móvil (B-04): `refreshToken` y `refreshExpiresAt`
+      // opcionales, solo en sesiones MOBILE; la web nunca los recibe
+      const tokens = schema('AuthTokensDto');
+      expect(Object.keys(tokens.properties ?? {})).toEqual([
         'accessToken',
         'tokenType',
         'expiresIn',
+        'refreshToken',
+        'refreshExpiresAt',
       ]);
+      expect(tokens.required ?? []).not.toContain('refreshToken');
+      expect(tokens.required ?? []).not.toContain('refreshExpiresAt');
       for (const name of ['AuthUserDto', 'MeUserDto']) {
         const props = Object.keys(schema(name).properties ?? {});
         expect({ name, props }).toEqual({
@@ -383,16 +397,27 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       }
     });
 
-    it('refresh, logout y switch-organization no aceptan el refresco en el cuerpo', () => {
-      for (const path of ['/v1/auth/refresh', '/v1/auth/logout']) {
-        expect({ path, body: document.paths[path].post?.requestBody }).toEqual({
-          path,
-          body: undefined,
-        });
-      }
+    it('refresh, logout y switch-organization no aceptan el refresco en el cuerpo (salvo la app móvil, B-04)', () => {
       expect(
-        Object.keys(schema('SwitchOrganizationDto').properties ?? {}),
-      ).toEqual(['organizationId']);
+        document.paths['/v1/auth/logout'].post?.requestBody,
+      ).toBeUndefined();
+      // Renovación: cuerpo opcional `{ refreshToken }`, solo sesiones MOBILE
+      expect(
+        document.paths['/v1/auth/refresh'].post?.requestBody,
+      ).toMatchObject({
+        required: false,
+        content: {
+          'application/json': {
+            schema: { properties: { refreshToken: { type: 'string' } } },
+          },
+        },
+      });
+      const switchDto = schema('SwitchOrganizationDto');
+      expect(Object.keys(switchDto.properties ?? {})).toEqual([
+        'organizationId',
+        'refreshToken',
+      ]);
+      expect(switchDto.required).toEqual(['organizationId']);
     });
 
     it('signup es solo para consumidores (sin userRole)', () => {

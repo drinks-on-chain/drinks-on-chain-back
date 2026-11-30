@@ -41,6 +41,8 @@ export const ErrorCode = {
   IDEMPOTENCY_IN_PROGRESS: 'IDEMPOTENCY_IN_PROGRESS',
   /** 503 · No se pudo consultar el almacén de idempotencia (Redis). */
   IDEMPOTENCY_STORE_UNAVAILABLE: 'IDEMPOTENCY_STORE_UNAVAILABLE',
+  /** 409 · `clientRecordId` ya usado en la bodega con otro contenido u otro padre (`details[0].meta.existingId`). */
+  CLIENT_RECORD_ID_REUSED: 'CLIENT_RECORD_ID_REUSED',
 
   // ── Sesión (contrato O0 §5) ───────────────────────────────
   /** 401 · Correo o contraseña incorrectos (o cuenta bloqueada: no se distingue). */
@@ -57,6 +59,8 @@ export const ErrorCode = {
   AUTH_SESSION_REVOKED: 'AUTH_SESSION_REVOKED',
   /** 401 · La sesión caducó (7 días sin uso el personal, 30 los consumidores). */
   AUTH_SESSION_EXPIRED: 'AUTH_SESSION_EXPIRED',
+  /** 401 · Dispositivo móvil revocado (B-05): `details[0].meta = { wipe, scope: 'ALL' | 'ORGANIZATION', organizationId }`. */
+  AUTH_DEVICE_REVOKED: 'AUTH_DEVICE_REVOKED',
   /** 429 · Bloqueo progresivo por intentos fallidos (IAM-07), con `Retry-After`. */
   AUTH_TOO_MANY_ATTEMPTS: 'AUTH_TOO_MANY_ATTEMPTS',
   /** 403 · Audiencia, tipo de organización activa o rol insuficientes. */
