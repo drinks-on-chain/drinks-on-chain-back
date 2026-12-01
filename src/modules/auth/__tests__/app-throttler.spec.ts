@@ -5,6 +5,10 @@ import {
   AUTH_THROTTLER,
   DEVICE_WIPE_THROTTLER,
   GLOBAL_THROTTLER,
+  IP_CEILING_THROTTLER,
+  personTracker,
+  SYNC_THROTTLER,
+  unverifiedSubject,
   PASSPORT_THROTTLER,
   PUBLIC_WINERIES_THROTTLER,
   throttlerOptionsFromConfig,
@@ -32,7 +36,7 @@ const skips = (throttler: ThrottlerOptions, controller: string) =>
   throttler.skipIf?.(contextOf(controller)) ?? false;
 
 describe('límites de peticiones (SE-06, IAM-07, PUB-05)', () => {
-  it('cinco límites por minuto: global, auth, pasaporte, perfiles públicos y borrado remoto', () => {
+  it('siete límites por minuto: global, auth, pasaporte, perfiles públicos, borrado remoto, tope por IP y sync', () => {
     const list = options();
     expect(list.map((t) => [t.name, t.limit, t.ttl])).toEqual([
       [GLOBAL_THROTTLER, 300, 60_000],
@@ -40,7 +44,66 @@ describe('límites de peticiones (SE-06, IAM-07, PUB-05)', () => {
       [PASSPORT_THROTTLER, 60, 60_000],
       [PUBLIC_WINERIES_THROTTLER, 120, 60_000],
       [DEVICE_WIPE_THROTTLER, 10, 60_000],
+      [IP_CEILING_THROTTLER, 2000, 60_000],
+      [SYNC_THROTTLER, 120, 60_000],
     ]);
+  });
+
+  describe('por persona (B-09)', () => {
+    const SUB = '6f1c2b7e-0d4e-4c1a-9f3b-8a7d6e5c4b3a';
+    const jwt = (payload: object) =>
+      `Bearer x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.firma`;
+    const req = (authorization?: string) => ({
+      ip: '10.0.0.7',
+      headers: authorization ? { authorization } : {},
+    });
+
+    it('con un acceso legible cuenta por persona; sin él, por IP', () => {
+      expect(personTracker(req(jwt({ sub: SUB })))).toBe(`user:${SUB}`);
+      expect(personTracker(req())).toBe('10.0.0.7');
+    });
+
+    it('token ilegible, sin sub o con sub que no es UUID → IP', () => {
+      for (const auth of [
+        'Bearer basura',
+        'Basic abc',
+        jwt({ aud: 'STAFF' }),
+        jwt({ sub: 'admin' }),
+        'Bearer x.@@@.y',
+      ]) {
+        expect(personTracker(req(auth))).toBe('10.0.0.7');
+      }
+      expect(unverifiedSubject(undefined)).toBeNull();
+    });
+
+    it('global y sync usan la persona; ipCeiling, la IP', () => {
+      const list = options();
+      expect(named(list, GLOBAL_THROTTLER).getTracker).toBe(personTracker);
+      expect(named(list, SYNC_THROTTLER).getTracker).toBe(personTracker);
+      const ceiling = named(list, IP_CEILING_THROTTLER).getTracker!;
+      expect(ceiling(req(jwt({ sub: SUB })), contextOf('LotsController'))).toBe(
+        '10.0.0.7',
+      );
+    });
+
+    it('sync solo en SyncController; ipCeiling no en el pasaporte ni el directorio', () => {
+      const list = options();
+      expect(skips(named(list, SYNC_THROTTLER), 'SyncController')).toBe(false);
+      expect(skips(named(list, SYNC_THROTTLER), 'LotsController')).toBe(true);
+      const ceiling = named(list, IP_CEILING_THROTTLER);
+      expect(skips(ceiling, 'LotsController')).toBe(false);
+      expect(skips(ceiling, 'PublicPassportsController')).toBe(true);
+      expect(skips(ceiling, 'PublicWineriesController')).toBe(true);
+    });
+
+    it('las variables cambian los topes nuevos', () => {
+      const list = options({
+        RATE_LIMIT_IP_CEILING_PER_MINUTE: '5000',
+        RATE_LIMIT_SYNC_PER_MINUTE: '60',
+      });
+      expect(named(list, IP_CEILING_THROTTLER).limit).toBe(5000);
+      expect(named(list, SYNC_THROTTLER).limit).toBe(60);
+    });
   });
 
   it('borrado remoto (B-05): 10/min por IP solo en la confirmación', () => {

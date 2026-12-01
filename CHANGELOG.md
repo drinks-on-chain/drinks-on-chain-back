@@ -2,6 +2,20 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: descarga incremental, límites por persona y compresión (B-02, B-09, B-08)
+
+### Añadido
+
+- **B-02 · `GET /v1/sync/pull`.** Cambios de la bodega activa desde un cursor, en páginas de hasta 500 elementos (por defecto 200): parcelas, lotes (abiertos, o que pasaron a terminal en la pasada, con `rules` y `locks`), pesajes (ingreso en los últimos `SYNC_HARVEST_WINDOW_DAYS` o de un lote abierto) con su madurez y dictámenes, tanques activos con sus lecturas y tratamientos (en la descarga inicial, los últimos `SYNC_READINGS_WINDOW_DAYS`) y adjuntos sin URL firmada. Cada elemento con la forma de su endpoint de lectura. Recorrido por `(updated_at, id)` con solapamiento entre pasadas (`SYNC_OVERLAP_SECONDS`, 120). Cursor firmado con HMAC (`SYNC_CURSOR_SECRET`): 422 `SYNC_CURSOR_INVALID` (firma, versión, bodega, persona o rol) y 410 `SYNC_CURSOR_EXPIRED` (más de 30 días). Catálogos (aditivos de la bodega, ajustes) y alertas del panel en la primera página de cada pasada.
+- `updated_at` (y su índice `(winery_id, updated_at, id)`) en parcelas, pesajes, tanques, lecturas, tratamientos, madurez, dictámenes y adjuntos; lo pone la **base** con el trigger `sync_touch_updated_at` (también en `lots`), en milisegundos. Las respuestas de esos recursos ganan `updatedAt`.
+- **B-09 · Límites por persona.** El límite `global` cuenta por persona cuando hay un acceso (`user:<sub>`, leído sin verificar: solo elige el contador) y por IP cuando no. Nuevos `ipCeiling` (2 000/min por IP, `RATE_LIMIT_IP_CEILING_PER_MINUTE`) y `sync` (120/min por persona en `/v1/sync/*`, `RATE_LIMIT_SYNC_PER_MINUTE`). `/v1/health` tampoco cuenta en `ipCeiling`.
+- **B-08 · Compresión.** gzip/brotli de las respuestas JSON de más de 1 kB cuando el cliente lo pide (`compression` 1.8.1). Nunca `/v1/auth/*` (BREACH) ni descargas binarias. `HTTP_COMPRESSION_ENABLED=false` lo apaga si el proxy ya comprime.
+
+### Despliegue
+
+- **`SYNC_CURSOR_SECRET` es obligatoria en producción** (≥ 32 caracteres): sin ella la API no arranca. `deploy/dev/compose.yml` la exige; hay que añadirla al `.env` del servidor antes de desplegar.
+- Migración `20261130150000_movil_b02_updated_at`.
+
 ## Sin publicar · App móvil: registros tardíos, hora del pesaje y adjuntos de registros (B-03, B-06, B-07)
 
 Aditivo como el resto de la adaptación móvil: el ERP sigue enviando lo mismo y recibe lo mismo (salvo propiedades nuevas), la huella de los expedientes cerrados no cambia y `openapi.json` solo gana propiedades, rutas y respuestas documentadas.

@@ -20,6 +20,7 @@ import {
   type RecordAttachmentKind,
   type RecordAttachmentTarget,
 } from '../../domain/record-attachments';
+import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -85,6 +86,9 @@ export class RecordAttachmentsQueryDto extends WineryScopedPaginationQueryDto {
 export class RecordAttachmentDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;

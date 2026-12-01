@@ -37,6 +37,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:?Define REDIS_PASSWORD}@redis:6379
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Define JWT_REFRESH_SECRET}
+      # Firma del cursor de la descarga de la app móvil (B-02); obligatoria en producción
+      SYNC_CURSOR_SECRET: ${SYNC_CURSOR_SECRET:?Define SYNC_CURSOR_SECRET}
       # Acceso de 15 min: un valor mayor en el .env del servidor se recorta a 900 s
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-900s}
       # nginx delante (una capa): IP real para los límites de peticiones (SE-06)

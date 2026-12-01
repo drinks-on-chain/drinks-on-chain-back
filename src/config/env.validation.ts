@@ -134,6 +134,22 @@ export const envValidationSchema = Joi.object({
     .allow('')
     .optional(),
 
+  // Descarga de la app móvil (B-02). La clave firma el cursor: obligatoria en
+  // producción; fuera de ella, si falta, se deriva de JWT_SECRET
+  SYNC_CURSOR_SECRET: Joi.string()
+    .min(32)
+    .optional()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().min(32).required().messages({
+        'any.required': 'SYNC_CURSOR_SECRET is required in production',
+      }),
+    }),
+  SYNC_OVERLAP_SECONDS: Joi.number().integer().min(60).optional(),
+  SYNC_HARVEST_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
+  SYNC_READINGS_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
+  // Compresión de las respuestas JSON (B-08): false si el proxy ya comprime
+  HTTP_COMPRESSION_ENABLED: Joi.boolean().optional(),
   // IP real detrás de nginx (SE-06): número de saltos de proxy (1) o lista de Express
   TRUST_PROXY: Joi.string().allow('').invalid('true').optional().messages({
     'any.invalid':
@@ -174,6 +190,9 @@ export const envValidationSchema = Joi.object({
     .integer()
     .min(1)
     .optional(),
+  // B-09: tope por IP sumando a todas las personas y descarga de la app
+  RATE_LIMIT_IP_CEILING_PER_MINUTE: Joi.number().integer().min(1).optional(),
+  RATE_LIMIT_SYNC_PER_MINUTE: Joi.number().integer().min(1).optional(),
   // App móvil (B-05): confirmación pública del borrado remoto, por IP
   RATE_LIMIT_DEVICE_WIPE_PER_MINUTE: Joi.number().integer().min(1).optional(),
   PASSPORT_MISS_LIMIT: Joi.number().integer().min(1).optional(),

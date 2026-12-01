@@ -7,6 +7,7 @@ import {
   EnologicalTreatmentResponseDto,
   FermentationLogResponseDto,
 } from './fermentation-records-response.dto';
+import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 /** Entrada de uva al tanque (§4.1). */
 export class TankInputResponseDto {
@@ -36,6 +37,9 @@ export class TankTransitionResponseDto {
 export class FermentationTankResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   wineryId!: string;

@@ -131,7 +131,10 @@ Se configuran cabeceras defensivas para mitigar ataques XSS, Clickjacking y MIME
 
 ### B. Rate Limiting / Throttling con `@nestjs/throttler` — ajustado por A-33
 Para mitigar ataques de fuerza bruta y denegación de servicio (DoS), siempre por **IP real** (`TRUST_PROXY=1` detrás de nginx; nunca `true`):
-- **Global** (guard global, un contador por IP para toda la API): 300 peticiones por minuto (`RATE_LIMIT_GLOBAL_PER_MINUTE`).
+- **Global** (guard global, un contador para toda la API): 300 peticiones por minuto (`RATE_LIMIT_GLOBAL_PER_MINUTE`). Desde B-09 cuenta **por persona** cuando la petición trae un acceso (`user:<sub>`, leído sin verificar la firma: solo elige el contador; la autenticación lo valida después) y por IP cuando no. Así varios teléfonos u ordenadores detrás del mismo wifi no comparten el cupo.
+- **Tope por IP** (`ipCeiling`, B-09): 2 000 por minuto por IP sumando a todas las personas (`RATE_LIMIT_IP_CEILING_PER_MINUTE`), para quien reparta peticiones entre `sub` inventados. No se aplica al pasaporte ni a los perfiles públicos (tienen su límite).
+- **Descarga de la app** (`sync`, B-09): 120 por minuto por persona en `/v1/sync/*` (`RATE_LIMIT_SYNC_PER_MINUTE`).
+- Los contadores viven **en memoria de cada instancia**: con varias instancias de la API, cada una cuenta aparte.
 - **Endpoints de Auth (`/v1/auth/*`):** 20 por minuto, IP y ruta; login 10, signup 5, refresh 30.
 - **Bloqueo progresivo del login** (IAM-07) en Redis por correo e IP: tras 5 fallos por correo o 20 por IP en una hora, 60 s que se duplican con cada fallo (tope 1 h) → 429 `AUTH_TOO_MANY_ATTEMPTS`.
 - **Endpoints de Webhooks (`/v1/webhooks/*`):** Máximo 30 peticiones por minuto.

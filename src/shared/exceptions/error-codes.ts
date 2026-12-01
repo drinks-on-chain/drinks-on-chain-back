@@ -44,6 +44,12 @@ export const ErrorCode = {
   /** 409 · `clientRecordId` ya usado en la bodega con otro contenido u otro padre (`details[0].meta.existingId`). */
   CLIENT_RECORD_ID_REUSED: 'CLIENT_RECORD_ID_REUSED',
 
+  // ── Descarga de la app móvil (B-02) ───────────────────────
+  /** 422 · Cursor de `GET /v1/sync/pull` con otra firma, versión, bodega, persona o rol. */
+  SYNC_CURSOR_INVALID: 'SYNC_CURSOR_INVALID',
+  /** 410 · Cursor de `GET /v1/sync/pull` de más de 30 días. */
+  SYNC_CURSOR_EXPIRED: 'SYNC_CURSOR_EXPIRED',
+
   // ── Sesión (contrato O0 §5) ───────────────────────────────
   /** 401 · Correo o contraseña incorrectos (o cuenta bloqueada: no se distingue). */
   AUTH_INVALID_CREDENTIALS: 'AUTH_INVALID_CREDENTIALS',

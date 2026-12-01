@@ -1126,6 +1126,8 @@ model Terroir {
   doCertificateUrl         String?  @map("do_certificate_url") @db.VarChar(500)
   isActive                 Boolean  @default(true) @map("is_active")
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
   clientRecordId           String?  @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
@@ -1137,6 +1139,7 @@ model Terroir {
 
   @@unique([wineryId, clientRecordId])
   @@index([wineryId])
+  @@index([wineryId, updatedAt, id])
   @@map("terroirs")
 }
 
@@ -1162,6 +1165,8 @@ model HarvestBatch {
   certifiedByMemberId   String?         @map("certified_by_member_id") @db.Uuid
   notes                 String?         @db.Text
   createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt             DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Lote (Ola 2). Nulo = uva recibida sin lote: la única tabla de la cadena
   /// en la que el lote es opcional (contrato O2 §2.6.9).
   lotId                 String?         @map("lot_id") @db.Uuid
@@ -1187,6 +1192,7 @@ model HarvestBatch {
   @@unique([wineryId, clientRecordId])
   @@index([lotId])
   @@index([terroirId])
+  @@index([wineryId, updatedAt, id])
   @@map("harvest_batches")
 }
 
@@ -1203,6 +1209,8 @@ model FermentationTank {
   startDate             DateTime             @map("start_date") @db.Timestamptz(6)
   endDate               DateTime?            @map("end_date") @db.Timestamptz(6)
   createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt             DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   lotId                 String               @map("lot_id") @db.Uuid
   finalVolumeLiters     Decimal?             @map("final_volume_liters") @db.Decimal(12, 2)
   createdByMembershipId String?              @map("created_by_membership_id") @db.Uuid
@@ -1222,6 +1230,7 @@ model FermentationTank {
   @@index([lotId])
   @@index([wineryId, tankCode])
   @@index([harvestBatchId])
+  @@index([wineryId, updatedAt, id])
   @@map("fermentation_tanks")
 }
 
@@ -1237,6 +1246,8 @@ model FermentationLog {
   notes              String?   @db.Text
   /// Llegada al servidor (B-03): la lectura puede ser anterior (tomada sin señal)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Anulada por una corrección `VOID` (§9): deja de contar
   voidedAt           DateTime? @map("voided_at") @db.Timestamptz(6)
   /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
@@ -1254,6 +1265,7 @@ model FermentationLog {
   @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
   @@index([recordedAt])
+  @@index([wineryId, updatedAt, id])
   @@map("fermentation_logs")
 }
 
@@ -1271,6 +1283,8 @@ model EnologicalTreatment {
   notes                String?           @db.Text
   /// Llegada al servidor (B-03): el tratamiento puede ser anterior (tomado sin señal)
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt            DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Anulado por una corrección `VOID` (§9): deja de contar
   voidedAt             DateTime?         @map("voided_at") @db.Timestamptz(6)
   /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
@@ -1287,6 +1301,7 @@ model EnologicalTreatment {
 
   @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
+  @@index([wineryId, updatedAt, id])
   @@map("enological_treatments")
 }
 
@@ -1547,7 +1562,7 @@ model Lot {
   lotClosure           LotClosure?
 
   @@index([wineryId, stage])
-  @@index([wineryId, updatedAt])
+  @@index([wineryId, updatedAt, id])
   @@map("lots")
 }
 
@@ -1599,6 +1614,8 @@ model PhytoDecision {
   decision               PhytoStatusEnum
   decidedAt              DateTime        @map("decided_at") @db.Timestamptz(6)
   recordedAt             DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt              DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   decidedByMembershipId  String?         @map("decided_by_membership_id") @db.Uuid
   inspectionReportKey    String?         @map("inspection_report_key") @db.VarChar(500)
   inspectionReportSha256 String?         @map("inspection_report_sha256") @db.Char(64)
@@ -1618,6 +1635,7 @@ model PhytoDecision {
 
   @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, recordedAt])
+  @@index([wineryId, updatedAt, id])
   @@map("phyto_decisions")
 }
 
@@ -1630,6 +1648,8 @@ model MaturityAnalysis {
   acidityGl              Decimal   @map("acidity_gl") @db.Decimal(6, 3)
   measuredAt             DateTime  @map("measured_at") @db.Timestamptz(6)
   recordedAt             DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   recordedByMembershipId String?   @map("recorded_by_membership_id") @db.Uuid
   notes                  String?   @db.Text
   /// `ERP` | `MIGRATION`
@@ -1647,6 +1667,7 @@ model MaturityAnalysis {
 
   @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, measuredAt])
+  @@index([wineryId, updatedAt, id])
   @@map("maturity_analyses")
 }
 
@@ -1783,6 +1804,8 @@ model LotAttachment {
   /// `PRIVATE` | `PUBLIC`
   visibility            String   @default("PRIVATE") @db.VarChar(10)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
   /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el adjunto existente.
   clientRecordId        String?  @map("client_record_id") @db.Uuid
@@ -1795,6 +1818,7 @@ model LotAttachment {
   @@unique([wineryId, clientRecordId])
   @@index([lotId, createdAt])
   @@index([targetType, targetId])
+  @@index([wineryId, updatedAt, id])
   @@map("lot_attachments")
 }
 

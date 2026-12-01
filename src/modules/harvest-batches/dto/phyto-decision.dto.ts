@@ -15,6 +15,7 @@ import {
   ClientRecordIdInput,
   ClientRecordIdOutput,
 } from '@shared/dto/client-record-id.dto';
+import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 export const PHYTO_DECISIONS = ['APPROVED', 'REJECTED', 'QUARANTINE'] as const;
 export type PhytoDecisionValue = (typeof PHYTO_DECISIONS)[number];
@@ -79,6 +80,9 @@ export class InspectionReportDto {
 export class PhytoDecisionResponseDto extends CorrectableResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
@@ -149,6 +153,9 @@ export class CreateMaturityAnalysisDto {
 export class MaturityAnalysisResponseDto extends CorrectableResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;

@@ -8,10 +8,14 @@ import {
   createProxyClientIpMiddleware,
   parseProxySecrets,
 } from './shared/middleware/proxy-client-ip';
+import {
+  compressionEnabled,
+  createCompressionMiddleware,
+} from './shared/middleware/http-compression';
 
 /**
  * Configuración común de la aplicación HTTP: `trust proxy`, IP firmada por el
- * proxy de las apps, versionado `/v1`, validación
+ * proxy de las apps, compresión de las respuestas JSON (B-08), versionado `/v1`, validación
  * (422 con `details` por campo), envoltorio de respuesta y filtro de errores.
  * La usan `main.ts`, las pruebas e2e y la generación del OpenAPI, para que
  * los tres vean exactamente la misma API.
@@ -32,6 +36,11 @@ export function configureApp(app: INestApplication): INestApplication {
   const proxySecrets = parseProxySecrets(process.env.PROXY_SHARED_SECRET);
   if (proxySecrets.length > 0) {
     app.use(createProxyClientIpMiddleware(proxySecrets));
+  }
+  // Respuestas JSON comprimidas si el cliente lo pide (B-08); antes de las
+  // rutas. `HTTP_COMPRESSION_ENABLED=false` si el proxy ya comprime
+  if (compressionEnabled(process.env.HTTP_COMPRESSION_ENABLED)) {
+    app.use(createCompressionMiddleware());
   }
   app.enableVersioning({
     type: VersioningType.URI,

@@ -165,6 +165,8 @@ Cuando una comprobación de un campo depende de otro y se hace en el servicio, s
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Misma clave con otro cuerpo |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | Otra petición con la misma clave aún se procesa |
 | `IDEMPOTENCY_STORE_UNAVAILABLE` | 503 | Redis no responde; la operación no se ejecuta |
+| `SYNC_CURSOR_INVALID` | 422 | Cursor de `GET /v1/sync/pull` con otra firma, versión, bodega, persona o rol (`details[0].field = "cursor"`): la app hace la descarga inicial |
+| `SYNC_CURSOR_EXPIRED` | 410 | Cursor de `GET /v1/sync/pull` de más de 30 días: la app hace la descarga inicial |
 | `CLIENT_RECORD_ID_REUSED` | 409 | `clientRecordId` (id del cliente, permanente) ya usado en la bodega con otro cuerpo u otro padre; `details[0].meta.existingId` cuando es del mismo tipo de registro. El mismo id con el mismo cuerpo responde 201 con el registro existente y `Idempotent-Replayed: true` |
 
 ### Autenticación y sesión — ajustado por A-33 (sesiones y membresías, `docs/arquitectura/identidad.md`)

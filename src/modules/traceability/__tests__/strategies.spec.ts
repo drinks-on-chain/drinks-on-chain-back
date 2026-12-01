@@ -80,6 +80,7 @@ describe('Traceability Strategies & Factory', () => {
       createdAt: new Date(),
       clientRecordId: null,
       clientPayloadHash: null,
+      updatedAt: new Date(),
     };
 
     const mockHarvestSingani = {
@@ -106,6 +107,7 @@ describe('Traceability Strategies & Factory', () => {
       createdByMembershipId: null,
       clientRecordId: null,
       clientPayloadHash: null,
+      updatedAt: new Date(),
       intakeAt: null,
     };
 

@@ -223,6 +223,7 @@ function toView(
 ): RecordAttachmentDto {
   return {
     id: row.id,
+    updatedAt: row.updatedAt.toISOString(),
     clientRecordId: row.clientRecordId,
     target: {
       type: row.targetType as RecordAttachmentTarget,

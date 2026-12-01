@@ -38,5 +38,7 @@ import { TraceInsightsService } from './trace-insights.service';
     PassportLookupLimiter,
     PublicPassportService,
   ],
+  // La descarga de la app (B-02) reutiliza las alertas del panel
+  exports: [TraceInsightsService],
 })
 export class LotViewsModule {}

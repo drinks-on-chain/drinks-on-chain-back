@@ -75,7 +75,7 @@ const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 /** Registro tardío: más de 7 días entre el hecho y el registro (S-9). */
 const LATE_ENTRY_DAYS = 7;
 
-const HARVEST_INCLUDE = {
+export const HARVEST_INCLUDE = {
   terroir: true,
   lot: { select: { productType: true, rules: true } },
   maturityAnalyses: {
@@ -89,7 +89,7 @@ const HARVEST_INCLUDE = {
   tankInputs: { select: { kg: true } },
 } satisfies Prisma.HarvestBatchInclude;
 
-type HarvestRow = Prisma.HarvestBatchGetPayload<{
+export type HarvestRow = Prisma.HarvestBatchGetPayload<{
   include: typeof HARVEST_INCLUDE;
 }>;
 
@@ -452,6 +452,16 @@ export class HarvestBatchesService {
       toHarvestView(batch, actors, new Date()),
     ]);
     return { ...view, fermentationTanks: batch.fermentationTanks };
+  }
+
+  /**
+   * Pesajes con la misma vista que `GET /v1/harvest-batches` (marcas de
+   * corrección y URL del informe incluidas). Lo usa la descarga de B-02.
+   */
+  async views(rows: HarvestRow[]) {
+    const actors = await resolveTraceActors(this.prisma, actorIds(rows));
+    const now = new Date();
+    return this.withCorrections(rows.map((r) => toHarvestView(r, actors, now)));
   }
 
   /** URL firmada de corta vida del informe de cada dictamen (§3.4). */
@@ -902,6 +912,7 @@ export class HarvestBatchesService {
 
 export interface PhytoDecisionView {
   id: string;
+  updatedAt: string;
   clientRecordId: string | null;
   harvestBatchId: string;
   decision: string;
@@ -919,6 +930,7 @@ export interface PhytoDecisionView {
 
 export interface MaturityView {
   id: string;
+  updatedAt: string;
   clientRecordId: string | null;
   harvestBatchId: string;
   brixDegrees: number;
@@ -960,12 +972,13 @@ function actorIds(rows: HarvestRow[]): string[] {
     .filter((x): x is string => !!x);
 }
 
-function toDecisionView(
+export function toDecisionView(
   d: Prisma.PhytoDecisionGetPayload<object>,
   actors: Map<string, TraceActor>,
 ): PhytoDecisionView {
   return {
     id: d.id,
+    updatedAt: d.updatedAt.toISOString(),
     clientRecordId: d.clientRecordId,
     harvestBatchId: d.harvestBatchId,
     decision: d.decision,
@@ -984,12 +997,13 @@ function toDecisionView(
   };
 }
 
-function toMaturityView(
+export function toMaturityView(
   m: Prisma.MaturityAnalysisGetPayload<object>,
   actors: Map<string, TraceActor>,
 ): MaturityView {
   return {
     id: m.id,
+    updatedAt: m.updatedAt.toISOString(),
     clientRecordId: m.clientRecordId,
     harvestBatchId: m.harvestBatchId,
     brixDegrees: m.brixDegrees.toNumber(),

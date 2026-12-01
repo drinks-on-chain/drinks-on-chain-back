@@ -46,6 +46,11 @@ export class TerroirsService {
    * Añade la aptitud D.O. calculada con los valores efectivos de la bodega
    * (EA-03): `isDoEligible` ya no es un dato declarado.
    */
+  /** Parcelas con la misma vista que `GET /v1/terroirs` (lo usa B-02). */
+  views<T extends Terroir>(terroirs: T[]) {
+    return this.withDo(terroirs);
+  }
+
   private async withDo<T extends Terroir>(
     terroirs: T[],
   ): Promise<(T & TerroirDoFields & CorrectionMarks)[]> {

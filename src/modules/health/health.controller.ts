@@ -16,7 +16,7 @@ export class HealthController {
 
   @Get()
   @Public()
-  @SkipThrottle({ global: true })
+  @SkipThrottle({ global: true, ipCeiling: true })
   @ApiOperation({
     summary: 'Verificar el estado del servidor, base de datos y Redis',
     description:
@@ -33,7 +33,7 @@ export class HealthController {
 
   @Get('live')
   @Public()
-  @SkipThrottle({ global: true })
+  @SkipThrottle({ global: true, ipCeiling: true })
   @ApiOperation({
     summary: 'Liveness: el proceso responde',
     description:
@@ -46,7 +46,7 @@ export class HealthController {
 
   @Get('ready')
   @Public()
-  @SkipThrottle({ global: true })
+  @SkipThrottle({ global: true, ipCeiling: true })
   @ApiOperation({
     summary: 'Readiness: base de datos, Redis y almacenamiento disponibles',
     description:

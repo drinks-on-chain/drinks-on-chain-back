@@ -152,11 +152,16 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       expect(bare.map(key)).toEqual([]);
     });
 
+    // Recorrido por cursor (B-02): `limit` sin `offset` ni `total`; la página
+    // es `{ nextCursor, hasMore, changes }`
+    const CURSOR_PAGINATED = ['GET /v1/sync/pull'];
+
     it('toda colección declarada responde { items, total, limit, offset }', () => {
       // Colección = GET que acepta limit/offset o que declara una página
       const collections = ops.filter(
         (op) =>
           op.method === 'GET' &&
+          !CURSOR_PAGINATED.includes(key(op)) &&
           (queryParam(op, 'limit') ||
             queryParam(op, 'offset') ||
             isPaginated(okSchema(op))),

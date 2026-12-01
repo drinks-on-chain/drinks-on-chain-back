@@ -3,10 +3,14 @@ import { CorrectableResponseDto } from '@modules/lots/dto/correction-marks.dto';
 import { HarvestBatchResponseDto } from '@modules/harvest-batches/dto/harvest-batch-response.dto';
 import { DoEvaluationDto } from '@modules/lots/dto/lot.dto';
 import { ClientRecordIdOutput } from '@shared/dto/client-record-id.dto';
+import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 export class TerroirResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;

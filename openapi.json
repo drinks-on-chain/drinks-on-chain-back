@@ -16124,6 +16124,87 @@
         "security": []
       }
     },
+    "/v1/sync/pull": {
+      "get": {
+        "description": "Sin `cursor`: descarga inicial. Recorre parcelas, lotes (abiertos, o que pasaron a terminal en la pasada), pesajes (ingreso en los últimos `SYNC_HARVEST_WINDOW_DAYS` o de un lote abierto) con su madurez y dictámenes, tanques activos con sus lecturas y tratamientos (en la inicial, los últimos `SYNC_READINGS_WINDOW_DAYS`) y adjuntos (sin URL firmada). Cada elemento tiene la forma de su endpoint de lectura más `updatedAt` y `clientRecordId`. Con `hasMore: false`, `nextCursor` es el de la próxima pasada (que vuelve a bajar los últimos `SYNC_OVERLAP_SECONDS`: la app hace upsert por `id`). `catalogs` y `alerts` solo en la primera página de cada pasada. No hay borrados: lo que sale de la ventana lo poda la app. Plataforma → 403.",
+        "operationId": "SyncController_get_v1",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaco: el `nextCursor` de la página anterior. Sin él, descarga inicial.",
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Elementos en la página, sumando todos los tipos",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncPullResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_PERMISSIONS (plataforma)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "SYNC_CURSOR_EXPIRED (más de 30 días)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR, SYNC_CURSOR_INVALID (firma, versión, bodega, persona o rol)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cambios de la bodega desde un cursor",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
     "/v1/team/devices": {
       "get": {
         "description": "Dispositivos de los miembros activos que han usado la app con esta bodega: último contacto, versión, pendientes de ESTA bodega y revocación vigente que le afecta.",
@@ -24158,6 +24239,11 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -24225,6 +24311,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "fermentationTankId",
           "treatmentType",
@@ -24452,6 +24539,11 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -24502,6 +24594,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "fermentationTankId",
           "temperatureCelsius",
@@ -24538,6 +24631,11 @@
           "id": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
           },
           "wineryId": {
             "type": "string",
@@ -24667,6 +24765,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "wineryId",
           "harvestBatchId",
           "tankCode",
@@ -24729,6 +24828,11 @@
           "id": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
           },
           "clientRecordId": {
             "type": "string",
@@ -24892,6 +24996,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "wineryId",
           "terroirId",
@@ -27777,6 +27882,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -27830,6 +27940,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "harvestBatchId",
           "brixDegrees",
@@ -28589,6 +28700,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -28648,6 +28764,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "harvestBatchId",
           "decision",
@@ -31265,6 +31382,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -31325,6 +31447,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "target",
           "kind",
@@ -32193,6 +32316,488 @@
           "organizationId"
         ]
       },
+      "SyncAdditiveDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Metabisulfito de potasio"
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastDosageGPerHl": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "name",
+          "supplier",
+          "lastDosageGPerHl"
+        ]
+      },
+      "SyncAlertsDto": {
+        "type": "object",
+        "properties": {
+          "fermentation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncFermentationAlertDto"
+            }
+          },
+          "pendingPhyto": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncPendingPhytoDto"
+            }
+          }
+        },
+        "required": [
+          "fermentation",
+          "pendingPhyto"
+        ]
+      },
+      "SyncAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Lote del adjunto; `null` en los adjuntos de registros"
+          },
+          "target": {
+            "nullable": true,
+            "description": "Registro del adjunto; `null` en los adjuntos del lote",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecordAttachmentTargetDto"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "example": "SCALE_TICKET"
+          },
+          "title": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "Para verlo: `GET /v1/uploads/url?key=`"
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true
+          },
+          "sizeBytes": {
+            "type": "number",
+            "nullable": true
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "PUBLIC"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "createdBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TraceActorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "updatedAt",
+          "clientRecordId",
+          "lotId",
+          "target",
+          "kind",
+          "title",
+          "key",
+          "mimeType",
+          "sizeBytes",
+          "sha256",
+          "visibility",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "SyncCatalogsDto": {
+        "type": "object",
+        "properties": {
+          "additives": {
+            "description": "Aditivos usados en la bodega en los últimos 365 días (máx. 100, los más usados primero)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncAdditiveDto"
+            }
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Valores efectivos de los ajustes inmediatos que la app necesita para validar en local (`clave → valor`)"
+          }
+        },
+        "required": [
+          "additives",
+          "settings"
+        ]
+      },
+      "SyncChangesDto": {
+        "type": "object",
+        "properties": {
+          "terroirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TerroirResponseDto"
+            }
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncLotDto"
+            }
+          },
+          "harvestBatches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestBatchResponseDto"
+            }
+          },
+          "maturityAnalyses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaturityAnalysisResponseDto"
+            }
+          },
+          "phytoDecisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhytoDecisionResponseDto"
+            }
+          },
+          "fermentationTanks": {
+            "description": "Sin lecturas ni tratamientos incrustados (van aparte)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FermentationTankResponseDto"
+            }
+          },
+          "fermentationLogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FermentationLogResponseDto"
+            }
+          },
+          "enologicalTreatments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnologicalTreatmentResponseDto"
+            }
+          },
+          "lotAttachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncAttachmentDto"
+            }
+          }
+        },
+        "required": [
+          "terroirs",
+          "lots",
+          "harvestBatches",
+          "maturityAnalyses",
+          "phytoDecisions",
+          "fermentationTanks",
+          "fermentationLogs",
+          "enologicalTreatments",
+          "lotAttachments"
+        ]
+      },
+      "SyncFermentationAlertDto": {
+        "type": "object",
+        "properties": {
+          "tankId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "HIGH_TEMPERATURE",
+              "NO_READING"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "nullable": true,
+            "description": "Última lectura (o `null` si no hay)"
+          }
+        },
+        "required": [
+          "tankId",
+          "kind",
+          "since"
+        ]
+      },
+      "SyncLotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wineryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "example": "CVJ-L2026-004",
+            "description": "Referencia interna desde la creación"
+          },
+          "lotCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "CVJ-2026-SINGANI-004",
+            "description": "Código de lote de la etiqueta (al embotellar)"
+          },
+          "name": {
+            "type": "string",
+            "example": "Singani Gran Reserva 2026"
+          },
+          "productType": {
+            "type": "string",
+            "enum": [
+              "WINE",
+              "SINGANI"
+            ],
+            "nullable": true
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "ORIGIN",
+              "HARVEST",
+              "FERMENTING",
+              "AGING",
+              "DISTILLING",
+              "RESTING",
+              "BOTTLED",
+              "CERTIFIED",
+              "ANCHORED",
+              "REJECTED",
+              "DISCARDED"
+            ]
+          },
+          "stageChangedAt": {
+            "type": "string",
+            "example": "2026-09-27T12:00:00.000Z"
+          },
+          "awaitingBifurcation": {
+            "type": "boolean",
+            "description": "FERMENTING con tanques completados sin destino decidido"
+          },
+          "harvestYear": {
+            "type": "number",
+            "example": 2026
+          },
+          "estimatedBottles": {
+            "type": "number",
+            "nullable": true,
+            "example": 3000
+          },
+          "projectedBottles": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calculada por el servidor (§11.3)"
+          },
+          "bottles": {
+            "type": "number",
+            "nullable": true,
+            "description": "Botellas con código activo"
+          },
+          "nextLock": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LotLockDto"
+              }
+            ]
+          },
+          "phyto": {
+            "$ref": "#/components/schemas/LotPhytoCountsDto"
+          },
+          "labStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_RECORDED",
+              "CONFORMING",
+              "NON_CONFORMING",
+              "INCOMPLETE"
+            ]
+          },
+          "dossierStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "complianceIssuesOpen": {
+            "type": "number",
+            "minimum": 0
+          },
+          "tokenization": {
+            "description": "Marca de tokenización (contrato O3 §5.3); no es una etapa. Sin solicitud ni colección: `{ state: NONE, quota: 0, minted: 0, collectionId: null }`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LotTokenizationMarkDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-09-27T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-09-27T12:00:00.000Z"
+          },
+          "rules": {
+            "description": "Instantánea de reglas del lote (la validación local la usa)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LotRulesDto"
+              }
+            ]
+          },
+          "locks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotLockDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "wineryId",
+          "reference",
+          "lotCode",
+          "name",
+          "productType",
+          "stage",
+          "stageChangedAt",
+          "awaitingBifurcation",
+          "harvestYear",
+          "estimatedBottles",
+          "projectedBottles",
+          "bottles",
+          "nextLock",
+          "phyto",
+          "labStatus",
+          "dossierStatus",
+          "complianceIssuesOpen",
+          "tokenization",
+          "createdAt",
+          "updatedAt",
+          "rules",
+          "locks"
+        ]
+      },
+      "SyncPendingPhytoDto": {
+        "type": "object",
+        "properties": {
+          "harvestBatchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "harvestBatchId"
+        ]
+      },
+      "SyncPullResponseDto": {
+        "type": "object",
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "example": "2026-11-30T14:00:00.000Z",
+            "description": "Hora de la base"
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Cursor de la página siguiente (o, con `hasMore: false`, el de la próxima pasada)"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/SyncChangesDto"
+          },
+          "catalogs": {
+            "nullable": true,
+            "description": "Solo en la primera página de cada pasada",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncCatalogsDto"
+              }
+            ]
+          },
+          "alerts": {
+            "nullable": true,
+            "description": "Solo en la primera página de cada pasada",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncAlertsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "serverTime",
+          "nextCursor",
+          "hasMore",
+          "changes",
+          "catalogs",
+          "alerts"
+        ]
+      },
       "TankInputDto": {
         "type": "object",
         "properties": {
@@ -32370,6 +32975,11 @@
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
           "clientRecordId": {
             "type": "string",
             "format": "uuid",
@@ -32472,6 +33082,7 @@
         },
         "required": [
           "id",
+          "updatedAt",
           "clientRecordId",
           "wineryId",
           "parcelName",

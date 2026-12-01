@@ -29,3 +29,15 @@ export function ClientRecordIdOutput(): PropertyDecorator {
       'Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales.',
   });
 }
+
+/**
+ * Campo de salida `updatedAt` (B-02): último cambio del registro, puesto por la
+ * base. La app lo usa para casar lo descargado con sus filas locales.
+ */
+export function UpdatedAtOutput(): PropertyDecorator {
+  return ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'Último cambio del registro (hora de la base, B-02)',
+  });
+}

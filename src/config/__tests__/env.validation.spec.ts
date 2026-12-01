@@ -13,6 +13,7 @@ describe('Environment Validation Schema (Joi)', () => {
     JWT_REFRESH_SECRET: 'super-secret-refresh-key-min-32-chars',
     CORS_ALLOWED_ORIGINS: 'http://localhost:3002',
     TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    SYNC_CURSOR_SECRET: 'sync-cursor-secret-for-tests-min-32-chars',
   };
 
   const without = (key: string): Record<string, unknown> => {
@@ -247,6 +248,25 @@ describe('Environment Validation Schema (Joi)', () => {
       expect(error?.message).toContain(
         'TURNSTILE_SECRET_KEY is required in production',
       );
+    });
+
+    it('SYNC_CURSOR_SECRET es obligatoria en producción y de al menos 32 caracteres (B-02)', () => {
+      const { error } = envValidationSchema.validate({
+        ...without('SYNC_CURSOR_SECRET'),
+        NODE_ENV: 'production',
+      });
+      expect(error?.message).toContain(
+        'SYNC_CURSOR_SECRET is required in production',
+      );
+      expect(
+        envValidationSchema.validate(without('SYNC_CURSOR_SECRET')).error,
+      ).toBeUndefined();
+      expect(
+        envValidationSchema.validate({
+          ...validEnv,
+          SYNC_CURSOR_SECRET: 'corta',
+        }).error,
+      ).toBeDefined();
     });
 
     it('fuera de producción todo es opcional', () => {

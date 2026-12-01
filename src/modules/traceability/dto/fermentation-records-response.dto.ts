@@ -2,11 +2,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CorrectableResponseDto } from '@modules/lots/dto/correction-marks.dto';
 import { TreatmentTypeEnum } from '@prisma/client';
 import { ClientRecordIdOutput } from '@shared/dto/client-record-id.dto';
+import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 /** Registro térmico y de densidad de una cuba (`POST …/logs`). */
 export class FermentationLogResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
@@ -52,6 +56,9 @@ export class FermentationLogResponseDto extends CorrectableResponseDto {
 export class EnologicalTreatmentResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' })
   id!: string;
+
+  @UpdatedAtOutput()
+  updatedAt!: string;
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
