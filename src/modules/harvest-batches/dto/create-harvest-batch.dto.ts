@@ -12,6 +12,8 @@ import {
   Allow,
   ValidateNested,
   MaxLength,
+  IsISO8601,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -86,13 +88,26 @@ export class CreateHarvestBatchDto {
   @IsNotEmpty()
   terroirId!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: '2026-03-15',
-    description: 'Fecha de ingreso y pesaje en báscula (YYYY-MM-DD); no futura',
+    description:
+      'Fecha de ingreso y pesaje en báscula (YYYY-MM-DD); no futura. Obligatoria si no llega `intakeAt`; con `intakeAt` debe ser su día en America/La_Paz (o se omite y se deriva).',
   })
+  @IsOptional()
   @IsDateString()
-  @IsNotEmpty()
-  intakeDate!: string;
+  intakeDate?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-11-30T09:42:00-04:00',
+    description:
+      'Instante del pesaje, ISO 8601 **con zona** (B-06). No futuro (5 min de tolerancia). Con él, `intakeDate` se deriva en America/La_Paz.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/(Z|[+-]\d{2}:\d{2})$/, {
+    message: 'intakeAt debe llevar la zona horaria (Z o ±hh:mm)',
+  })
+  intakeAt?: string;
 
   @ApiPropertyOptional({
     example: 2026,

@@ -47,6 +47,15 @@ export class HarvestBatchResponseDto extends CorrectableResponseDto {
   @ApiProperty({ example: '2026-03-15' })
   intakeDate!: Date;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Instante del pesaje si el cliente lo envió (B-06); `null` en los pesajes con solo fecha',
+  })
+  intakeAt!: Date | null;
+
   @ApiProperty({ example: 2026 })
   harvestYear!: number;
 

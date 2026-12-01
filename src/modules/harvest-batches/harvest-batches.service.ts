@@ -187,11 +187,15 @@ export class HarvestBatchesService {
     }
     const maturity: Maturity | null = dto.maturity ?? null;
     const netWeight = dto.grossWeightKg - dto.tareWeightKg;
+    const intake = intakeOf(dto);
 
     const id = await this.prisma.$transaction(async (tx) => {
       const clock = await dbClock(tx);
-      const intakeDay = calendarDay(dto.intakeDate);
-      if (intakeDay > clock.today) {
+      const intakeDay = intake.day;
+      if (intake.at) {
+        // Con hora: instante no futuro (5 min de tolerancia, B-06)
+        assertNotFuture('intakeAt', intake.at, clock);
+      } else if (intakeDay > clock.today) {
         throw futureDate('intakeDate', intakeDay, clock.today);
       }
       if (maturity?.measuredAt) {
@@ -302,6 +306,7 @@ export class HarvestBatchesService {
           terroirId: dto.terroirId,
           harvestBatchCode,
           intakeDate: new Date(`${intakeDay}T00:00:00.000Z`),
+          intakeAt: intake.at,
           harvestYear,
           grossWeightKg: new Prisma.Decimal(dto.grossWeightKg),
           tareWeightKg: new Prisma.Decimal(dto.tareWeightKg),
@@ -343,7 +348,7 @@ export class HarvestBatchesService {
             acidityGl: new Prisma.Decimal(maturity.acidityGl),
             measuredAt: maturity.measuredAt
               ? new Date(maturity.measuredAt)
-              : created.intakeDate,
+              : (created.intakeAt ?? created.intakeDate),
             recordedByMembershipId: membership?.id ?? null,
           },
         });
@@ -352,7 +357,7 @@ export class HarvestBatchesService {
       if (lot) {
         await appendLotEvent(tx, lot.id, {
           type: 'HARVEST_WEIGHED',
-          occurredAt: created.intakeDate,
+          occurredAt: created.intakeAt ?? created.intakeDate,
           stage: 'HARVEST',
           actorMembershipId: membership?.id ?? null,
           summary: `Pesaje de ${formatQuantity(netWeight, 3)} kg desde ${terroir.parcelName}`,
@@ -364,7 +369,7 @@ export class HarvestBatchesService {
             type: 'MATURITY_ANALYZED',
             occurredAt: maturity.measuredAt
               ? new Date(maturity.measuredAt)
-              : created.intakeDate,
+              : (created.intakeAt ?? created.intakeDate),
             stage: 'HARVEST',
             actorMembershipId: membership?.id ?? null,
             summary: `Análisis de madurez: ${maturity.brixDegrees} °Bx, pH ${maturity.ph}, acidez ${maturity.acidityGl} g/L`,
@@ -404,7 +409,12 @@ export class HarvestBatchesService {
       this.prisma.harvestBatch.findMany({
         where,
         ...toPrismaPage(query),
-        orderBy: [{ intakeDate: 'desc' }, { id: 'asc' }],
+        // Mismo día: por hora (B-06); los pesajes sin hora van detrás
+        orderBy: [
+          { intakeDate: 'desc' },
+          { intakeAt: { sort: 'desc', nulls: 'last' } },
+          { id: 'asc' },
+        ],
         include: HARVEST_INCLUDE,
       }),
       this.prisma.harvestBatch.count({ where }),
@@ -1035,6 +1045,34 @@ export function toHarvestView(
         laPazDate(row.createdAt),
       ) > LATE_ENTRY_DAYS,
   };
+}
+
+/**
+ * Día y, si llegó, instante del pesaje (B-06). Al menos uno de los dos; con
+ * los dos, `intakeDate` tiene que ser el día de `intakeAt` en La Paz.
+ */
+function intakeOf(dto: { intakeDate?: string; intakeAt?: string }): {
+  day: string;
+  at: Date | null;
+} {
+  if (dto.intakeAt) {
+    const at = new Date(dto.intakeAt);
+    const day = laPazDate(at);
+    if (dto.intakeDate && calendarDay(dto.intakeDate) !== day) {
+      throw ValidationException.forField(
+        'intakeDate',
+        `intakeDate debe ser el día de intakeAt en America/La_Paz (${day})`,
+      );
+    }
+    return { day, at };
+  }
+  if (!dto.intakeDate) {
+    throw ValidationException.forField(
+      'intakeDate',
+      'Indica la fecha de ingreso (intakeDate) o el instante del pesaje (intakeAt)',
+    );
+  }
+  return { day: calendarDay(dto.intakeDate), at: null };
 }
 
 function futureDate(field: string, actual: string, today: string) {

@@ -19,6 +19,7 @@ import { OutboxRelayService } from './outbox-relay.service';
 import { JobSchedulerService } from './job-scheduler.service';
 import { HeartbeatService } from './heartbeat.service';
 import { OutboxCleanupTask } from './tasks/outbox-cleanup.task';
+import { UploadsJobsModule } from '@modules/uploads/jobs/uploads-jobs.module';
 
 /**
  * Módulos de dominio con procesadores de trabajos. Para añadir los de un
@@ -31,6 +32,7 @@ const JOB_MODULES = [
   LotsJobsModule,
   ChainJobsModule,
   TokenizationJobsModule,
+  UploadsJobsModule,
 ];
 
 /**

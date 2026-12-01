@@ -122,3 +122,66 @@ export function tankVolumes(tank: {
   }
   return { availableLiters: remaining, transferLossLiters: null };
 }
+
+/** Estados en los que un tanque admite lecturas y tratamientos (§4.4). */
+export const ACTIVE_TANK_STATUSES: readonly TankStatus[] = [
+  'FILLING',
+  'FERMENTING',
+  'COMPLETED',
+];
+
+/** Estados en los que el tanque ya salió (traslado o limpieza). */
+const CLOSED_TANK_STATUSES: readonly TankStatus[] = ['TRANSFERRED', 'CLEANED'];
+
+interface AdmissionTank {
+  tankCode: string;
+  status: string;
+  endDate: Date | null;
+  transitionLog: unknown;
+}
+
+/**
+ * Instante en que el tanque dejó de admitir registros (B-03): la primera
+ * transición a `TRANSFERRED` o `CLEANED`; en tanques anteriores al
+ * historial, `endDate`. `null` si sigue activo (o si no se sabe).
+ */
+export function tankClosedAt(
+  tank: Pick<AdmissionTank, 'status' | 'endDate' | 'transitionLog'>,
+): Date | null {
+  if (!CLOSED_TANK_STATUSES.includes(tank.status as TankStatus)) return null;
+  const first = parseTankTransitions(tank.transitionLog).find((t) =>
+    CLOSED_TANK_STATUSES.includes(t.status),
+  );
+  if (first) return new Date(first.at);
+  return tank.endDate;
+}
+
+/**
+ * Violación `TRC_TANK_NOT_ACTIVE` (409) si el tanque no admite un registro
+ * con esa fecha del hecho; `null` si lo admite (B-03):
+ * - tanque activo → se admite (como siempre);
+ * - cerrado y el hecho es anterior o igual a su salida → se admite (registro
+ *   tomado sin señal y enviado después);
+ * - cerrado y el hecho es posterior, o sin fecha de salida conocida → 409.
+ * El `meta` conserva `status` y `allowed` y añade `closedAt`.
+ */
+export function tankRecordAdmissionViolation(
+  tank: AdmissionTank,
+  occurredAt: Date,
+): ErrorDetail | null {
+  if (ACTIVE_TANK_STATUSES.includes(tank.status as TankStatus)) return null;
+  const closedAt = tankClosedAt(tank);
+  if (closedAt && occurredAt.getTime() <= closedAt.getTime()) return null;
+  return violation(ErrorCode.TRC_TANK_NOT_ACTIVE, 'Tanque cerrado', {
+    meta: {
+      status: tank.status,
+      allowed: ACTIVE_TANK_STATUSES,
+      closedAt: closedAt ? closedAt.toISOString() : null,
+    },
+  });
+}
+
+/** El tanque está cerrado (el registro se admite por su fecha, B-03). */
+export function isTankClosed(status: string): boolean {
+  return CLOSED_TANK_STATUSES.includes(status as TankStatus);
+}

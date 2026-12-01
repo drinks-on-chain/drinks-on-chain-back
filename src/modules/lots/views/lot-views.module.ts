@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '@shared/prisma/prisma.module';
 import { LotAttachmentsController } from '../contract/lot-attachments.controller';
+import { RecordAttachmentsController } from '../contract/record-attachments.controller';
+import { RecordAttachmentsService } from './record-attachments.service';
 import { LotViewsController } from '../contract/lot-views.controller';
 import { PublicPassportsController } from '../contract/public-passports.controller';
 import { PublicVerificationController } from '../contract/public-verification.controller';
@@ -24,6 +26,7 @@ import { TraceInsightsService } from './trace-insights.service';
     LotViewsController,
     TraceabilityInsightsController,
     LotAttachmentsController,
+    RecordAttachmentsController,
     PublicPassportsController,
     PublicVerificationController,
   ],
@@ -31,6 +34,7 @@ import { TraceInsightsService } from './trace-insights.service';
     LotViewsService,
     TraceInsightsService,
     LotAttachmentsService,
+    RecordAttachmentsService,
     PassportLookupLimiter,
     PublicPassportService,
   ],

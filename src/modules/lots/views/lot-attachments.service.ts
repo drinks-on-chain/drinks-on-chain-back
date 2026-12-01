@@ -117,6 +117,23 @@ export async function publicLotAttachments(client: DbClient, lotId: string) {
   );
 }
 
+/**
+ * Marca como enlazada una subida registrada (B-07): la limpieza de
+ * `uploads.orphan-cleanup` ya no la borra. Sin efecto si la `key` no está en
+ * `uploaded_files` (subidas anteriores a B-07 o de la plataforma).
+ */
+export async function markUploadLinked(
+  client: DbClient,
+  organizationId: string,
+  key: string,
+  now: Date,
+): Promise<void> {
+  await client.uploadedFile.updateMany({
+    where: { key, organizationId },
+    data: { linkedAt: now, pendingLink: false },
+  });
+}
+
 /** Archivos privados del lote (contrato O2 §11.5, ERP-24, S-20). */
 @Injectable()
 export class LotAttachmentsService {
@@ -201,6 +218,7 @@ export class LotAttachmentsService {
       const row = await tx.lotAttachment.create({
         data: {
           lotId,
+          wineryId,
           kind: dto.kind,
           title: dto.title,
           key: dto.key,
@@ -212,6 +230,8 @@ export class LotAttachmentsService {
           createdByMembershipId: membership?.id ?? null,
         },
       });
+      // Una foto subida desde la app y adjuntada al lote ya no se limpia (B-07)
+      await markUploadLinked(tx, wineryId, dto.key, clock.now);
       await appendLotEvent(tx, lotId, {
         type: 'FILE_ATTACHED',
         occurredAt: clock.now,

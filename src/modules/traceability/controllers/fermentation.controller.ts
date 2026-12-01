@@ -135,12 +135,13 @@ export class FermentationController {
   @ApiOperation({
     summary: 'Registrar lectura de control de fermentación (append-only)',
     description:
-      'Agrega un registro térmico, de densidad y observaciones cualitativas. Solo en FILLING, FERMENTING o COMPLETED (409 `TRC_TANK_NOT_ACTIVE`); `recordedAt` entre el inicio del tanque y ahora (§4.4).',
+      'Agrega un registro térmico, de densidad y observaciones cualitativas. Se valida contra el estado del tanque en la fecha del hecho (B-03): en FILLING, FERMENTING o COMPLETED, o con un tanque ya trasladado o limpio si `recordedAt` es anterior o igual a su salida (si no, 409 `TRC_TANK_NOT_ACTIVE` con `meta.closedAt`); `recordedAt` entre el inicio del tanque y ahora (§4.4).',
   })
   @ApiResponse({
     status: HttpStatus.CONFLICT,
     type: ApiErrorResponseDto,
-    description: 'TRC_TANK_NOT_ACTIVE · TRC_LOT_TERMINAL',
+    description:
+      'TRC_TANK_NOT_ACTIVE (fecha posterior a la salida del tanque, `meta.closedAt`) · TRC_LOT_TERMINAL · CLIENT_RECORD_ID_REUSED',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -170,6 +171,12 @@ export class FermentationController {
     status: HttpStatus.CREATED,
     description: 'Tratamiento enológico registrado',
     type: EnologicalTreatmentResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    type: ApiErrorResponseDto,
+    description:
+      'TRC_TANK_NOT_ACTIVE (fecha posterior a la salida del tanque, `meta.closedAt`) · TRC_LOT_TERMINAL · CLIENT_RECORD_ID_REUSED',
   })
   async addTreatment(
     @TenantId() wineryId: string,

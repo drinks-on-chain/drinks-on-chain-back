@@ -4,6 +4,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  Param,
   Post,
   Query,
   Res,
@@ -41,11 +42,17 @@ import { ValidationException } from '@shared/exceptions/validation.exception';
 import { AppException } from '@shared/exceptions/app.exception';
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import { ApiErrorResponseDto } from '@shared/dto/api-error-response.dto';
-import { UploadsService } from './uploads.service';
+import {
+  RECORD_ATTACHMENT_PURPOSE,
+  UPLOAD_PURPOSES,
+  UploadsService,
+} from './uploads.service';
 import {
   SignedUrlResponseDto,
+  UploadByHashResponseDto,
   UploadResponseDto,
 } from './dto/upload-response.dto';
+import { IDEMPOTENT_REPLAYED_HEADER } from '@shared/idempotency/idempotency.interceptor';
 
 @ApiTags('Uploads')
 @ApiBearerAuth()
@@ -71,6 +78,12 @@ export class UploadsController {
     description:
       'Categoría (ej. "inspections", "labels", "lab-reports", "certificates", "logos"); solo letras, números, "-" y "_"',
     example: 'inspections',
+  })
+  @ApiQuery({
+    name: 'purpose',
+    required: false,
+    enum: UPLOAD_PURPOSES,
+    description: `Solo la app móvil (B-07): \`${RECORD_ATTACHMENT_PURPOSE}\` marca la subida como pendiente de enlazar a un registro; si no se enlaza en \`UPLOAD_ORPHAN_TTL_DAYS\` (14) se borra. Sin él (el ERP) el archivo no se borra nunca. El mismo contenido subido otra vez por la misma organización devuelve la \`key\` existente (201 con \`Idempotent-Replayed: true\`).`,
   })
   @ApiBody({
     schema: {
@@ -128,9 +141,47 @@ export class UploadsController {
   )
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
+    @Res({ passthrough: true }) res: Response,
     @Query('folder') folder?: string,
+    @Query('purpose') purpose?: string,
   ): Promise<UploadResponseDto> {
-    return this.uploads.upload(file, folder);
+    if (
+      purpose !== undefined &&
+      !(UPLOAD_PURPOSES as readonly string[]).includes(purpose)
+    ) {
+      throw ValidationException.forField(
+        'purpose',
+        `purpose debe ser uno de: ${UPLOAD_PURPOSES.join(', ')}`,
+      );
+    }
+    return this.uploads.upload(file, folder, {
+      purpose,
+      markReplayed: () => res.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true'),
+    });
+  }
+
+  @Get('by-hash/:sha256')
+  @Audience('STAFF')
+  @ApiOperation({
+    summary: 'Buscar una subida por su huella',
+    description:
+      'Subida de la organización activa con ese SHA-256 (hexadecimal en minúsculas), para no subir dos veces la misma foto (B-07). Solo la organización activa; nunca otras.',
+  })
+  @ApiResponse({ status: 200, type: UploadByHashResponseDto })
+  @ApiResponse({
+    status: 422,
+    description: 'VALIDATION_ERROR: la huella no tiene el formato',
+    type: ApiErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description:
+      'NOT_FOUND: no hay una subida con esa huella en tu organización',
+    type: ApiErrorResponseDto,
+  })
+  async byHash(
+    @Param('sha256') sha256: string,
+  ): Promise<UploadByHashResponseDto> {
+    return this.uploads.byHash(sha256);
   }
 
   @Get('url')

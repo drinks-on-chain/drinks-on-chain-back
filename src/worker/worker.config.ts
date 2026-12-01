@@ -42,6 +42,9 @@ export const workerEnvValidationSchema = Joi.object({
   OUTBOX_LOCK_TIMEOUT_MS: Joi.number().integer().min(1000).default(60000),
   // Limpieza programada de eventos DONE
   OUTBOX_RETENTION_DAYS: Joi.number().integer().min(1).default(7),
+  // App móvil (B-07): días que una foto subida con purpose=record-attachment
+  // espera su enlace antes de que `uploads.orphan-cleanup` la borre
+  UPLOAD_ORPHAN_TTL_DAYS: Joi.number().integer().min(7).default(14),
 
   // Latido para el healthcheck del contenedor
   WORKER_HEARTBEAT_FILE: Joi.string().default(

@@ -267,7 +267,7 @@ Motivo ausente en una acción del back office sobre terceros (`@RequiresReason()
 | `TRC_TANK_CODE_IN_USE` | 409 | Tanque físico ocupado |
 | `TRC_TANK_CAPACITY_EXCEEDED` | 422 | Llenado mayor que la capacidad |
 | `TRC_TANK_INVALID_TRANSITION` | 409 | Transición de tanque no válida (paso 2.3) |
-| `TRC_TANK_NOT_ACTIVE` | 409 | Lectura o tratamiento en un tanque cerrado |
+| `TRC_TANK_NOT_ACTIVE` | 409 | Lectura o tratamiento con fecha **posterior** a la salida del tanque (`TRANSFERRED`/`CLEANED`). Desde B-03 se valida contra la fecha del hecho: un registro anterior o igual a la salida se admite aunque llegue después. `meta: { status, allowed, closedAt }` (`closedAt` = primera transición a `TRANSFERRED`/`CLEANED`, o `null` si no se conoce) |
 | `TRC_TANK_NOT_COMPLETED` | 409 | Crianza o destilación desde un tanque sin completar (paso 2.3) |
 | `TRC_DESTINATION_MISMATCH` | 422 | Destino incoherente con el tipo del lote |
 | `TRC_VOLUME_EXCEEDS_AVAILABLE` | 422 | Kilos o litros por encima de lo disponible |

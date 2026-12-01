@@ -289,7 +289,8 @@ export class LotViewsService {
         id: h.id,
         type: 'HARVEST_BATCH',
         label: h.harvestBatchCode,
-        occurredAt: h.intakeDate.toISOString(),
+        // Con la hora del pesaje cuando existe (B-06)
+        occurredAt: (h.intakeAt ?? h.intakeDate).toISOString(),
         recordedAt: h.createdAt.toISOString(),
         quantity: { value: num(h.netWeightKg) ?? 0, unit: 'kg' },
         metrics: [

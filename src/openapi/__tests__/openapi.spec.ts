@@ -84,6 +84,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
   describe('listas (contrato O0 §2)', () => {
     const COLLECTIONS = [
       'GET /v1/account/devices',
+      'GET /v1/attachments',
       'GET /v1/bottling',
       'GET /v1/collections',
       'GET /v1/collections/{id}/tokens',
@@ -302,6 +303,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       .sort();
     expect(idempotent).toEqual([
       'POST /v1/account/devices/{id}/revoke',
+      'POST /v1/attachments',
       'POST /v1/bottle-codes/{code}/void',
       'POST /v1/devices/current/heartbeat',
       'POST /v1/fermentation-tanks',

@@ -15,6 +15,7 @@ const HIDDEN_COLUMNS = {
   fermentationLog: { clientPayloadHash: true },
   enologicalTreatment: { clientPayloadHash: true },
   traceCorrection: { clientPayloadHash: true },
+  lotAttachment: { clientPayloadHash: true },
 } satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()

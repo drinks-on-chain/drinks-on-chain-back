@@ -46,6 +46,10 @@ import {
   stateError,
   violation,
 } from '@modules/lots/domain/trace-errors';
+import {
+  isTankClosed,
+  tankRecordAdmissionViolation,
+} from '@modules/lots/domain/tank-transitions';
 import type { ErrorDetail } from '@shared/interfaces/api-response.interface';
 import {
   ClientRecordColumns,
@@ -55,12 +59,6 @@ import {
 } from '@modules/lots/client-records';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
-/** Estados en los que un tanque admite lecturas y tratamientos (§4.4). */
-const ACTIVE_TANK_STATUSES: readonly TankStatusEnum[] = [
-  TankStatusEnum.FILLING,
-  TankStatusEnum.FERMENTING,
-  TankStatusEnum.COMPLETED,
-];
 
 @Injectable()
 export class FermentationService {
@@ -524,13 +522,14 @@ export class FermentationService {
     columns: ClientRecordColumns | null,
   ): Promise<FermentationLog> {
     return this.prisma.$transaction(async (tx) => {
+      const recordedAt = new Date(dto.recordedAt);
       const { tank, lot, clock, membershipId } = await this.activeTank(
         tx,
         wineryId,
         tankId,
         userId,
+        recordedAt,
       );
-      const recordedAt = new Date(dto.recordedAt);
       assertNotFuture('recordedAt', recordedAt, clock);
       assertAfter('recordedAt', recordedAt, tank.startDate);
       this.logger.log(
@@ -568,7 +567,7 @@ export class FermentationService {
         action: AuditAction.FERMENTATION_LOG_ADDED,
         resource: { type: 'fermentation_log', id: created.id },
         organizationId: wineryId,
-        after: created,
+        after: afterClosed(created, tank.status),
       });
       return created;
     }, AUDIT_TX_OPTIONS);
@@ -623,13 +622,14 @@ export class FermentationService {
       );
     }
     return this.prisma.$transaction(async (tx) => {
+      const appliedAt = new Date(dto.appliedAt);
       const { tank, lot, clock, membershipId } = await this.activeTank(
         tx,
         wineryId,
         tankId,
         userId,
+        appliedAt,
       );
-      const appliedAt = new Date(dto.appliedAt);
       assertNotFuture('appliedAt', appliedAt, clock);
       assertAfter('appliedAt', appliedAt, tank.startDate);
       this.logger.log(
@@ -679,17 +679,23 @@ export class FermentationService {
         action: AuditAction.ENOLOGICAL_TREATMENT_ADDED,
         resource: { type: 'enological_treatment', id: created.id },
         organizationId: wineryId,
-        after: created,
+        after: afterClosed(created, tank.status),
       });
       return created;
     }, AUDIT_TX_OPTIONS);
   }
 
+  /**
+   * Tanque que admite un registro con fecha `occurredAt` (B-03): se valida
+   * contra el estado del tanque en la fecha del hecho, no en la de llegada.
+   * El lote terminal (`TRC_LOT_TERMINAL`) sigue teniendo prioridad.
+   */
   private async activeTank(
     tx: Prisma.TransactionClient,
     wineryId: string,
     tankId: string,
     userId: string,
+    occurredAt: Date,
   ) {
     const tank = await tx.fermentationTank.findFirst({
       where: { id: tankId, wineryId },
@@ -700,15 +706,12 @@ export class FermentationService {
       );
     }
     const lot = await lockLot(tx, tank.lotId, wineryId, { writable: true });
-    if (!ACTIVE_TANK_STATUSES.includes(tank.status)) {
+    const notActive = tankRecordAdmissionViolation(tank, occurredAt);
+    if (notActive) {
       throw stateError(
         ErrorCode.TRC_TANK_NOT_ACTIVE,
-        `El tanque ${tank.tankCode} está ${tank.status}: ya no admite registros`,
-        [
-          violation(ErrorCode.TRC_TANK_NOT_ACTIVE, 'Tanque cerrado', {
-            meta: { status: tank.status, allowed: ACTIVE_TANK_STATUSES },
-          }),
-        ],
+        `El tanque ${tank.tankCode} está ${tank.status}: ya no admite registros posteriores a su salida`,
+        [notActive],
       );
     }
     const clock = await dbClock(tx);
@@ -818,4 +821,18 @@ function assertAfter(field: string, value: Date, minimum: Date): void {
       ],
     );
   }
+}
+
+/**
+ * `after` de la bitácora de una lectura o un tratamiento: con el tanque ya
+ * cerrado (registro admitido por su fecha, B-03) se marca para la revisión;
+ * en el caso normal la entrada no cambia.
+ */
+function afterClosed<T extends object>(
+  created: T,
+  tankStatus: string,
+): T | (T & { acceptedAfterTankClosed: true }) {
+  return isTankClosed(tankStatus)
+    ? { ...created, acceptedAfterTankClosed: true as const }
+    : created;
 }

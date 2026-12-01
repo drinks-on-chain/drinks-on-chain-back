@@ -2,6 +2,7 @@ import { Readable } from 'stream';
 import { UploadsService } from '../uploads.service';
 import type { ObjectStorage } from '@shared/storage/storage.interface';
 import type { AuditService } from '@shared/audit/audit.service';
+import type { PrismaService } from '@shared/prisma/prisma.service';
 import {
   RequestContext,
   runWithRequestContext,
@@ -52,11 +53,20 @@ describe('UploadsService', () => {
       ping: jest.fn(),
     } as unknown as jest.Mocked<ObjectStorage>;
     const audit = { recordStandalone: jest.fn().mockResolvedValue({}) };
+    // Registro de subidas (B-07): vacío salvo que la prueba diga otra cosa
+    const prisma = {
+      uploadedFile: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
     const service = new UploadsService(
       storage,
       audit as unknown as AuditService,
+      prisma as unknown as PrismaService,
     );
-    return { storage, audit, service };
+    return { storage, audit, prisma, service };
   }
 
   it('guarda bajo el prefijo de la organización con el tipo real y devuelve URL firmada', async () => {
@@ -167,5 +177,87 @@ describe('UploadsService', () => {
     await expect(
       runWithRequestContext(STAFF, () => service.signedUrl(own)),
     ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  describe('deduplicación por huella (B-07)', () => {
+    const existing = {
+      key: `org/${ORG}/general/2026/11/previo.pdf`,
+      organizationId: ORG,
+      sha256: 'a'.repeat(64),
+      sizeBytes: PDF.length,
+      mimeType: 'application/pdf',
+      uploadedByUserId: 'u-1',
+      createdAt: new Date(),
+      pendingLink: true,
+      linkedAt: null,
+    };
+
+    it('registra la subida nueva con su huella y purpose', async () => {
+      const { service, prisma } = setup();
+      await runWithRequestContext(STAFF, () =>
+        service.upload(file(PDF, 'application/pdf'), 'fotos', {
+          purpose: 'record-attachment',
+        }),
+      );
+      expect(prisma.uploadedFile.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          organizationId: ORG,
+          pendingLink: true,
+          uploadedByUserId: 'u-1',
+          mimeType: 'application/pdf',
+        }),
+      });
+    });
+
+    it('el mismo archivo otra vez: la key existente, sin guardar ni bitácora, marcado como reenvío', async () => {
+      const { service, prisma, storage, audit } = setup();
+      prisma.uploadedFile.findUnique.mockResolvedValue(existing);
+      const markReplayed = jest.fn();
+      const res = await runWithRequestContext(STAFF, () =>
+        service.upload(file(PDF, 'application/pdf'), undefined, {
+          markReplayed,
+        }),
+      );
+      expect(res.key).toBe(existing.key);
+      expect(storage.put).not.toHaveBeenCalled();
+      expect(audit.recordStandalone).not.toHaveBeenCalled();
+      expect(markReplayed).toHaveBeenCalled();
+      // Sin purpose (el ERP): deja de ser candidata a la limpieza
+      expect(prisma.uploadedFile.update).toHaveBeenCalledWith({
+        where: { key: existing.key },
+        data: { pendingLink: false },
+      });
+    });
+
+    it('la plataforma no registra ni deduplica', async () => {
+      const { service, prisma } = setup();
+      await runWithRequestContext(
+        { userId: 'p-1', audience: 'STAFF', organizationType: 'PLATFORM' },
+        () => service.upload(file(PDF, 'application/pdf')),
+      );
+      expect(prisma.uploadedFile.findUnique).not.toHaveBeenCalled();
+      expect(prisma.uploadedFile.create).not.toHaveBeenCalled();
+    });
+
+    it('by-hash: formato inválido → 422; de la organización activa → 200', async () => {
+      const { service, prisma } = setup();
+      await expect(
+        runWithRequestContext(STAFF, () => service.byHash('XYZ')),
+      ).rejects.toMatchObject({ statusCode: 422 });
+      prisma.uploadedFile.findUnique.mockResolvedValue(existing);
+      await expect(
+        runWithRequestContext(STAFF, () => service.byHash('a'.repeat(64))),
+      ).resolves.toEqual(existing);
+      expect(prisma.uploadedFile.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            organizationId_sha256: {
+              organizationId: ORG,
+              sha256: 'a'.repeat(64),
+            },
+          },
+        }),
+      );
+    });
   });
 });

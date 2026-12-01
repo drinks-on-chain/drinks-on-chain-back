@@ -652,11 +652,32 @@ export class CorrectionsService {
       },
     });
     if (!row) throw targetNotFound('El pesaje');
-    const v = ctx.values;
+    const v: Values = { ...ctx.values };
+    // B-06: con hora de ingreso, la fecha sale de ella (nunca por separado)
+    if (v.intakeAt instanceof Date) {
+      assertInstantNotFuture('changes.intakeAt', v.intakeAt, ctx.clock);
+      const day = laPazDate(v.intakeAt);
+      if (typeof v.intakeDate === 'string' && v.intakeDate !== day) {
+        throw ValidationException.forField(
+          'changes.intakeDate',
+          `intakeDate debe ser el día de intakeAt en America/La_Paz (${day})`,
+        );
+      }
+      v.intakeDate = day;
+    } else if (typeof v.intakeDate === 'string' && row.intakeAt) {
+      throw breaksRules([
+        violation(
+          ErrorCode.TRC_CORRECTION_BREAKS_RULES,
+          'El pesaje tiene hora de ingreso: corrige la hora (intakeAt) y la fecha se recalcula',
+          { field: 'changes.intakeDate' },
+        ),
+      ]);
+    }
     const current = {
       grossWeightKg: row.grossWeightKg,
       tareWeightKg: row.tareWeightKg,
       intakeDate: dateOnly(row.intakeDate),
+      intakeAt: row.intakeAt,
       temperatureAtIntakeC: row.temperatureAtIntakeC,
       notes: row.notes,
     };
@@ -736,6 +757,7 @@ export class CorrectionsService {
         ...(typeof v.intakeDate === 'string' && {
           intakeDate: toDbDate(v.intakeDate),
         }),
+        ...(v.intakeAt instanceof Date && { intakeAt: v.intakeAt }),
         ...(v.temperatureAtIntakeC !== undefined && {
           temperatureAtIntakeC: decimal(v.temperatureAtIntakeC),
         }),

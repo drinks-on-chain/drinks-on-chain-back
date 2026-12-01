@@ -206,7 +206,7 @@ export const ErrorCode = {
   TRC_TANK_CAPACITY_EXCEEDED: 'TRC_TANK_CAPACITY_EXCEEDED',
   /** 409 · Transición de tanque no válida (`meta.from`, `meta.to`). */
   TRC_TANK_INVALID_TRANSITION: 'TRC_TANK_INVALID_TRANSITION',
-  /** 409 · Lectura o tratamiento en un tanque cerrado. */
+  /** 409 · Lectura o tratamiento posterior a la salida del tanque (`meta.closedAt`, B-03). */
   TRC_TANK_NOT_ACTIVE: 'TRC_TANK_NOT_ACTIVE',
   /** 409 · Crianza o destilación desde un tanque sin completar. */
   TRC_TANK_NOT_COMPLETED: 'TRC_TANK_NOT_COMPLETED',

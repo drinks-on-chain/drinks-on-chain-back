@@ -55,3 +55,17 @@ export class UploadResponseDto extends SignedUrlResponseDto {
   })
   sha256!: string;
 }
+
+/** `GET /v1/uploads/by-hash/{sha256}` (B-07): subida de la organización con esa huella. */
+export class UploadByHashResponseDto {
+  @ApiProperty({
+    example: 'org/5f1c0000-0000-4000-8000-000000000000/fotos/2026/11/x.jpg',
+  })
+  key!: string;
+
+  @ApiProperty({ example: 254_301 })
+  sizeBytes!: number;
+
+  @ApiProperty({ example: 'image/jpeg' })
+  mimeType!: string;
+}

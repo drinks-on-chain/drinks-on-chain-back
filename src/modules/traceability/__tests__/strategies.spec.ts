@@ -106,6 +106,7 @@ describe('Traceability Strategies & Factory', () => {
       createdByMembershipId: null,
       clientRecordId: null,
       clientPayloadHash: null,
+      intakeAt: null,
     };
 
     it('debe aprobar parcela y vendimia que cumplan requisitos D.O. Singani (>1600m y Moscatel)', () => {

@@ -61,6 +61,8 @@ export const CORRECTABLE_FIELDS: Record<
     grossWeightKg: positive,
     tareWeightKg: nonNegative,
     intakeDate: { kind: 'date' },
+    /** B-06: corrige el instante; `intakeDate` se recalcula con él. */
+    intakeAt: { kind: 'instant' },
     temperatureAtIntakeC: {
       kind: 'number',
       min: -20,

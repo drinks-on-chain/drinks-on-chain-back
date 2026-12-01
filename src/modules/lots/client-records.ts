@@ -28,7 +28,9 @@ export type ClientRecordType =
   | 'PHYTO_DECISION'
   | 'FERMENTATION_LOG'
   | 'TREATMENT'
-  | 'TRACE_CORRECTION';
+  | 'TRACE_CORRECTION'
+  // Adjunto de un registro (B-07)
+  | 'ATTACHMENT';
 
 /** Referencias a un padre que aceptan el id del servidor o el del cliente. */
 export type RecordRefType =
@@ -46,7 +48,8 @@ export type ClientRecordOp =
   | 'fermentationLog.create'
   | 'enologicalTreatment.create'
   | 'lotCorrection.create'
-  | 'terroirCorrection.create';
+  | 'terroirCorrection.create'
+  | 'attachment.create';
 
 /**
  * Lo que el controlador entrega al servicio en un alta que admite
@@ -143,6 +146,8 @@ export async function findClientRecord(
       });
     case 'TRACE_CORRECTION':
       return db.traceCorrection.findUnique({ where, select: STORED_SELECT });
+    case 'ATTACHMENT':
+      return db.lotAttachment.findUnique({ where, select: STORED_SELECT });
   }
 }
 
@@ -170,6 +175,8 @@ async function existsById(
       return !!(await db.enologicalTreatment.findFirst({ where, select }));
     case 'TRACE_CORRECTION':
       return !!(await db.traceCorrection.findFirst({ where, select }));
+    case 'ATTACHMENT':
+      return !!(await db.lotAttachment.findFirst({ where, select }));
     case 'FERMENTATION_TANK':
       return !!(await db.fermentationTank.findFirst({ where, select }));
     case 'LOT':

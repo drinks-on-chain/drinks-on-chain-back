@@ -2,6 +2,27 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: registros tardíos, hora del pesaje y adjuntos de registros (B-03, B-06, B-07)
+
+Aditivo como el resto de la adaptación móvil: el ERP sigue enviando lo mismo y recibe lo mismo (salvo propiedades nuevas), la huella de los expedientes cerrados no cambia y `openapi.json` solo gana propiedades, rutas y respuestas documentadas.
+
+### Añadido
+
+- **B-03 · Lecturas y tratamientos por la fecha del hecho.** Con el tanque ya trasladado o limpio, una lectura o un tratamiento con fecha anterior o igual a su salida (primera transición a `TRANSFERRED`/`CLEANED`; si no hay historial, `endDate`) se admite. Posterior → 409 `TRC_TANK_NOT_ACTIVE` con `meta.closedAt` además de `status` y `allowed`. `TRC_LOT_TERMINAL` sigue mandando. La bitácora marca `acceptedAfterTankClosed: true`. Lecturas y tratamientos guardan su `created_at` (llegada al servidor).
+- **B-06 · Hora de ingreso del pesaje.** `intakeAt` opcional (ISO 8601 con zona) en el alta; `intakeDate` pasa a opcional y, con hora, se deriva en America/La_Paz (si llegan los dos deben coincidir). La respuesta lleva `intakeAt` (o `null`); el mismo día se ordena por hora; la línea de tiempo y la cadena del lote usan la hora cuando existe. Las correcciones admiten `intakeAt` (recalculan la fecha); con hora, corregir solo `intakeDate` → 422 `TRC_CORRECTION_BREAKS_RULES`. El expediente y el pasaporte siguen con la fecha.
+- **B-07 · Adjuntos de registros y subida idempotente.** `POST /v1/attachments` y `GET /v1/attachments` (pesaje, madurez, dictamen, lectura, tratamiento y parcela; destino por id o `clientRecordId`; tipos nuevos `SCALE_TICKET`, `GRAPE_PHOTO`, `ADDITIVE_LABEL` solo aquí). Sin lote: no aparecen en el listado del lote, el pasaporte ni el expediente. `POST /v1/uploads` deduplica por organización y huella (misma `key`, 201 con `Idempotent-Replayed`) y admite `purpose=record-attachment`; `GET /v1/uploads/by-hash/{sha256}`. Tarea diaria `uploads.orphan-cleanup` (worker) que solo borra lo subido con ese `purpose` y nunca enlazado (`UPLOAD_ORPHAN_TTL_DAYS`, 14, mínimo 7). `POST /v1/fermentation-tanks/{id}/treatments` documenta su 409.
+
+### Migraciones
+
+- `20261130120000_movil_b03_alta_lecturas_tratamientos`: `created_at` en `fermentation_logs` y `enological_treatments` (relleno con la fecha del hecho).
+- `20261130130000_movil_b06_hora_pesaje`: `harvest_batches.intake_at`.
+- `20261130140000_movil_b07_adjuntos_registro`: `lot_attachments` con `winery_id` (relleno desde el lote), `lot_id` opcional, `target_type`/`target_id` y `client_record_id`, con `CHECK`s; tabla `uploaded_files`.
+
+### Pendiente fuera de este cambio
+
+- `@drinks-on-chain/mocks`: `RecordAttachment`, `RECORD_ATTACHMENT_KINDS` e `intakeAt`.
+- D-4b (mostrar los adjuntos de registros en la ficha del lote y decidir si entran en el expediente).
+
 ## Sin publicar · App móvil: clientRecordId, dispositivos y sesión nativa (B-01, B-05, B-04)
 
 Adaptación del backend para la app móvil del personal de bodega. Todos los cambios son aditivos: el ERP, el back office y el pasaporte no cambian, la huella de los expedientes cerrados es la misma y `openapi.json` solo gana propiedades y rutas.
@@ -19,7 +40,6 @@ Adaptación del backend para la app móvil del personal de bodega. Todos los cam
 
 ### Pendiente fuera de este cambio
 
-- `lot_attachments` todavía sin `clientRecordId`: llega con B-07 (que añade su `winery_id`).
 - `@drinks-on-chain/mocks`: añadir `MOBILE` a `sourceApp`, la clave `movil.borrarAlBloquearMiembro` y `AUTH_DEVICE_REVOKED`/`CLIENT_RECORD_ID_REUSED` en `rule-violations.ts` del ERP.
 
 ## Sin publicar · Dependencias con avisos de seguridad

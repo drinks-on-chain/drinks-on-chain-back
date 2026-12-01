@@ -553,6 +553,7 @@ model Winery {
   enologicalTreatments EnologicalTreatment[]
   maturityAnalyses     MaturityAnalysis[]
   phytoDecisions       PhytoDecision[]
+  attachments          LotAttachment[]
   wineAgingBatches     WineAgingBatch[]
   productionBatches    ProductionBatch[]
   bottlingBatches      BottlingBatch[]
@@ -1145,6 +1146,8 @@ model HarvestBatch {
   terroirId             String          @map("terroir_id") @db.Uuid
   harvestBatchCode      String          @map("harvest_batch_code") @db.VarChar(50)
   intakeDate            DateTime        @map("intake_date") @db.Date
+  /// Instante del pesaje (B-06), si el cliente lo envió; `intakeDate` es su día en America/La_Paz.
+  intakeAt              DateTime?       @map("intake_at") @db.Timestamptz(6)
   harvestYear           Int             @map("harvest_year") @db.SmallInt
   grossWeightKg         Decimal         @map("gross_weight_kg") @db.Decimal(12, 3)
   tareWeightKg          Decimal         @map("tare_weight_kg") @db.Decimal(12, 3)
@@ -1232,6 +1235,8 @@ model FermentationLog {
   recordedAt         DateTime  @map("recorded_at") @db.Timestamptz(6)
   recordedByUserId   String    @map("recorded_by_user_id") @db.Uuid
   notes              String?   @db.Text
+  /// Llegada al servidor (B-03): la lectura puede ser anterior (tomada sin señal)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Anulada por una corrección `VOID` (§9): deja de contar
   voidedAt           DateTime? @map("voided_at") @db.Timestamptz(6)
   /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
@@ -1264,6 +1269,8 @@ model EnologicalTreatment {
   appliedAt            DateTime          @map("applied_at") @db.Timestamptz(6)
   authorizedByMemberId String            @map("authorized_by_member_id") @db.Uuid
   notes                String?           @db.Text
+  /// Llegada al servidor (B-03): el tratamiento puede ser anterior (tomado sin señal)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Anulado por una corrección `VOID` (§9): deja de contar
   voidedAt             DateTime?         @map("voided_at") @db.Timestamptz(6)
   /// Bodega (denormalizada desde el padre, B-01): igual que la del tanque o pesaje.
@@ -1755,10 +1762,18 @@ model LotComplianceIssue {
   @@map("lot_compliance_issues")
 }
 
-/// Archivo privado o público del lote (§11.5).
+/// Archivo privado o público del lote (§11.5) o, desde B-07, de un registro
+/// concreto (`targetType`/`targetId`, sin lote): la foto del ticket de
+/// báscula, de la uva, de la etiqueta del aditivo…
 model LotAttachment {
   id                    String   @id @default(uuid()) @db.Uuid
-  lotId                 String   @map("lot_id") @db.Uuid
+  /// Nulo en los adjuntos de registros (B-07): no entran en el lote ni en el expediente.
+  lotId                 String?  @map("lot_id") @db.Uuid
+  /// Bodega (B-07): la del lote o la del registro.
+  wineryId              String   @map("winery_id") @db.Uuid
+  /// Registro al que se adjunta (B-07): los de `CorrectionTargetType` (`HARVEST_BATCH`, `TREATMENT`…).
+  targetType            String?  @map("target_type") @db.VarChar(30)
+  targetId              String?  @map("target_id") @db.Uuid
   kind                  String   @db.VarChar(20)
   title                 String   @db.VarChar(200)
   key                   String   @db.VarChar(500)
@@ -1769,11 +1784,38 @@ model LotAttachment {
   visibility            String   @default("PRIVATE") @db.VarChar(10)
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el adjunto existente.
+  clientRecordId        String?  @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId`.
+  clientPayloadHash     String?  @map("client_payload_hash") @db.Char(64)
 
-  lot Lot @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  lot    Lot?   @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  winery Winery @relation(fields: [wineryId], references: [id], onDelete: Restrict)
 
+  @@unique([wineryId, clientRecordId])
   @@index([lotId, createdAt])
+  @@index([targetType, targetId])
   @@map("lot_attachments")
+}
+
+/// Archivo subido con `POST /v1/uploads` por una organización (B-07): permite
+/// deduplicar por huella y limpiar las fotos de la app que nunca se enlazaron.
+/// Los archivos anteriores a B-07 no están aquí, así que la limpieza no los ve.
+model UploadedFile {
+  key              String    @id @db.VarChar(500)
+  organizationId   String    @map("organization_id") @db.Uuid
+  sha256           String    @db.Char(64)
+  sizeBytes        Int       @map("size_bytes")
+  mimeType         String    @map("mime_type") @db.VarChar(100)
+  uploadedByUserId String    @map("uploaded_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// `true` solo si la subida declaró `purpose=record-attachment` y aún no se enlazó.
+  pendingLink      Boolean   @default(false) @map("pending_link")
+  linkedAt         DateTime? @map("linked_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, sha256])
+  @@index([pendingLink, createdAt])
+  @@map("uploaded_files")
 }
 
 /// Expediente del lote (§10): hash SHA-256 del JSON canónico (RFC 8785).

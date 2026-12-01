@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
+import { Prisma, UploadedFile } from '@prisma/client';
+import { PrismaService } from '@shared/prisma/prisma.service';
 import { AppException } from '@shared/exceptions/app.exception';
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import { ValidationException } from '@shared/exceptions/validation.exception';
@@ -19,9 +21,27 @@ import {
   normalizeDeclaredMime,
 } from '@shared/storage/file-type';
 import {
+  UploadByHashResponseDto,
   UploadResponseDto,
   SignedUrlResponseDto,
 } from './dto/upload-response.dto';
+
+/**
+ * `purpose` de una subida de la app móvil que se enlazará a un registro
+ * (B-07): si no se enlaza en `UPLOAD_ORPHAN_TTL_DAYS`, la limpieza la borra.
+ * Lo que se sube sin `purpose` (el ERP) no se borra nunca.
+ */
+export const RECORD_ATTACHMENT_PURPOSE = 'record-attachment';
+export const UPLOAD_PURPOSES = [RECORD_ATTACHMENT_PURPOSE] as const;
+
+const SHA256_RE = /^[a-f0-9]{64}$/;
+
+/** Opciones de una subida (B-07). */
+export interface UploadOptions {
+  purpose?: string;
+  /** El archivo ya estaba subido: la respuesta lleva `Idempotent-Replayed`. */
+  markReplayed?: () => void;
+}
 
 /** Prefijo de los archivos de la plataforma (personal sin bodega activa). */
 const PLATFORM_PREFIX = 'platform';
@@ -47,6 +67,7 @@ export class UploadsService {
   constructor(
     @Inject(STORAGE_SERVICE) private readonly storage: ObjectStorage,
     private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /** Prefijo de la organización activa: `org/<id>`. */
@@ -67,9 +88,16 @@ export class UploadsService {
     );
   }
 
+  /**
+   * Sube un archivo. Desde B-07 se registra en `uploaded_files` por
+   * organización y huella: el mismo contenido otra vez devuelve la `key` que
+   * ya existía (mismo 201 y misma forma, con `Idempotent-Replayed: true`) sin
+   * guardar otro objeto. Las subidas de la plataforma no se registran.
+   */
   async upload(
     file: Express.Multer.File | undefined,
     folder?: string,
+    options: UploadOptions = {},
   ): Promise<UploadResponseDto> {
     if (!file || !file.buffer || file.size === 0) {
       throw ValidationException.forField(
@@ -101,6 +129,25 @@ export class UploadsService {
       );
     }
 
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const originalName = (file.originalname ?? 'archivo')
+      .replace(/[\r\n"]/g, '')
+      .slice(0, 255);
+    const ctx = getRequestContext();
+    // Solo las subidas de una organización con persona identificada se registran
+    const userId = ctx?.userId ?? null;
+    const organizationId =
+      isPlatformActor(ctx) || !userId ? null : (ctx?.organizationId ?? null);
+    const pendingLink = options.purpose === RECORD_ATTACHMENT_PURPOSE;
+    if (organizationId) {
+      const existing = await this.prisma.uploadedFile.findUnique({
+        where: { organizationId_sha256: { organizationId, sha256 } },
+      });
+      if (existing) {
+        return this.replay(existing, pendingLink, originalName, options);
+      }
+    }
+
     const now = new Date();
     const key = [
       prefix,
@@ -111,10 +158,39 @@ export class UploadsService {
     ].join('/');
 
     await this.storage.put(key, file.buffer, detected.mimeType);
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const originalName = (file.originalname ?? 'archivo')
-      .replace(/[\r\n"]/g, '')
-      .slice(0, 255);
+    if (organizationId && userId) {
+      try {
+        await this.prisma.uploadedFile.create({
+          data: {
+            key,
+            organizationId,
+            sha256,
+            sizeBytes: file.buffer.length,
+            mimeType: detected.mimeType,
+            uploadedByUserId: userId,
+            pendingLink,
+          },
+        });
+      } catch (error) {
+        if (
+          !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+          error.code !== 'P2002'
+        ) {
+          throw error;
+        }
+        // Otra subida del mismo archivo ganó: se borra la copia y se responde
+        // con la suya
+        await this.storage.delete(key).catch((cause: unknown) => {
+          this.logger.warn(
+            `No se pudo borrar la copia duplicada ${key}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          );
+        });
+        const winner = await this.prisma.uploadedFile.findUniqueOrThrow({
+          where: { organizationId_sha256: { organizationId, sha256 } },
+        });
+        return this.replay(winner, pendingLink, originalName, options);
+      }
+    }
 
     await this.audit.recordStandalone({
       action: AuditAction.FILE_UPLOADED,
@@ -145,6 +221,62 @@ export class UploadsService {
       sizeBytes: file.buffer.length,
       sha256,
     };
+  }
+
+  /**
+   * Respuesta de un archivo ya subido (B-07): la misma forma que una subida
+   * nueva, sin bitácora. Si la subida anterior esperaba enlace y esta no
+   * declara `purpose` (el ERP), deja de ser candidata a la limpieza.
+   */
+  private async replay(
+    existing: UploadedFile,
+    pendingLink: boolean,
+    originalName: string,
+    options: UploadOptions,
+  ): Promise<UploadResponseDto> {
+    if (existing.pendingLink && !pendingLink) {
+      await this.prisma.uploadedFile.update({
+        where: { key: existing.key },
+        data: { pendingLink: false },
+      });
+    }
+    options.markReplayed?.();
+    const signed = await this.storage.getSignedUrl(existing.key);
+    return {
+      url: signed.url,
+      expiresAt: signed.expiresAt.toISOString(),
+      key: existing.key,
+      originalName,
+      mimeType: existing.mimeType,
+      sizeBytes: existing.sizeBytes,
+      sha256: existing.sha256,
+    };
+  }
+
+  /**
+   * Subida de la organización activa con esa huella (B-07): la app la
+   * consulta antes de subir una foto. Nunca mira otras organizaciones.
+   */
+  async byHash(sha256: string): Promise<UploadByHashResponseDto> {
+    if (!SHA256_RE.test(sha256)) {
+      throw ValidationException.forField(
+        'sha256',
+        'sha256 debe ser una huella SHA-256 en hexadecimal (64 caracteres en minúsculas)',
+      );
+    }
+    const ctx = getRequestContext();
+    this.organizationPrefix(ctx);
+    const organizationId = isPlatformActor(ctx) ? null : ctx?.organizationId;
+    const found = organizationId
+      ? await this.prisma.uploadedFile.findUnique({
+          where: { organizationId_sha256: { organizationId, sha256 } },
+          select: { key: true, sizeBytes: true, mimeType: true },
+        })
+      : null;
+    if (!found) {
+      throw new AppException(404, ErrorCode.NOT_FOUND, 'Archivo no encontrado');
+    }
+    return found;
   }
 
   /**

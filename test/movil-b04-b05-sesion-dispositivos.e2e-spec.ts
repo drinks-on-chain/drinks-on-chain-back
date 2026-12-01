@@ -555,7 +555,10 @@ describe('App móvil · B-04 sesión nativa y B-05 dispositivos (e2e)', () => {
       });
       const body = {
         terroirId: terroir.id,
-        intakeDate: new Date().toISOString().slice(0, 10),
+        // Ayer en La Paz: la fecha UTC de hoy puede ser «mañana» allí
+        intakeDate: new Date(Date.now() - 36 * 3_600_000)
+          .toISOString()
+          .slice(0, 10),
         grossWeightKg: 300,
         tareWeightKg: 20,
       };

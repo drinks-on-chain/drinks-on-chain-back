@@ -209,6 +209,232 @@
         ]
       }
     },
+    "/v1/attachments": {
+      "get": {
+        "description": "Sin URL firmada: se pide con `GET /v1/uploads/url?key=`. `targetId` admite el id del servidor o el `clientRecordId`.",
+        "operationId": "RecordAttachmentsController_list_v1",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Resultados por página (1–100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Resultados que se saltan desde el inicio",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "wineryId",
+            "required": false,
+            "in": "query",
+            "description": "Solo personal de plataforma: bodega sobre la que se consulta (sin él, todas)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HARVEST_BATCH",
+                "MATURITY_ANALYSIS",
+                "PHYTO_DECISION",
+                "FERMENTATION_LOG",
+                "TREATMENT",
+                "TERROIR"
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "required": true,
+            "in": "query",
+            "description": "Id del servidor o `clientRecordId` del registro",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de adjuntos del registro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RecordAttachmentDto"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 1,
+                      "description": "Total de resultados con los filtros aplicados"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "example": 20
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (el registro)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: filtros inválidos o `limit` fuera de 1–100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adjuntos de un registro",
+        "tags": [
+          "Adjuntos de registros"
+        ]
+      },
+      "post": {
+        "description": "El destino (`target`) admite el id del servidor o el `clientRecordId` del registro. Comprueba en orden: el registro existe en la bodega (404), no está anulado (409 `CONFLICT`), su lote admite registros (409 `TRC_LOT_TERMINAL`), la `key` es una subida de esta bodega (422 en `key`) y el tipo vale para el destino (422 en `kind`). Admite `clientRecordId` (reenvío → 201 con `Idempotent-Replayed: true`).",
+        "operationId": "RecordAttachmentsController_create_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecordAttachmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordAttachmentDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "TRC_PLATFORM_READ_ONLY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (el registro)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (registro anulado), TRC_LOT_TERMINAL, CLIENT_RECORD_ID_REUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adjuntar un archivo a un registro",
+        "tags": [
+          "Adjuntos de registros"
+        ]
+      }
+    },
     "/v1/auth/forgot-password": {
       "post": {
         "description": "Siempre 202 (no revela si el correo tiene cuenta). Si la tiene y está activa, envía un enlace de un solo uso que caduca en 60 minutos a la app de `X-Client-App` (ERP por defecto). Con captcha (Turnstile) y campo trampa `website`.",
@@ -2132,7 +2358,7 @@
     },
     "/v1/fermentation-tanks/{id}/logs": {
       "post": {
-        "description": "Agrega un registro térmico, de densidad y observaciones cualitativas. Solo en FILLING, FERMENTING o COMPLETED (409 `TRC_TANK_NOT_ACTIVE`); `recordedAt` entre el inicio del tanque y ahora (§4.4).",
+        "description": "Agrega un registro térmico, de densidad y observaciones cualitativas. Se valida contra el estado del tanque en la fecha del hecho (B-03): en FILLING, FERMENTING o COMPLETED, o con un tanque ya trasladado o limpio si `recordedAt` es anterior o igual a su salida (si no, 409 `TRC_TANK_NOT_ACTIVE` con `meta.closedAt`); `recordedAt` entre el inicio del tanque y ahora (§4.4).",
         "operationId": "FermentationController_addLog_v1",
         "parameters": [
           {
@@ -2176,7 +2402,7 @@
             }
           },
           "409": {
-            "description": "TRC_TANK_NOT_ACTIVE · TRC_LOT_TERMINAL",
+            "description": "TRC_TANK_NOT_ACTIVE (fecha posterior a la salida del tanque, `meta.closedAt`) · TRC_LOT_TERMINAL · CLIENT_RECORD_ID_REUSED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2345,6 +2571,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EnologicalTreatmentResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TRC_TANK_NOT_ACTIVE (fecha posterior a la salida del tanque, `meta.closedAt`) · TRC_LOT_TERMINAL · CLIENT_RECORD_ID_REUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
                 }
               }
             }
@@ -17098,6 +17334,18 @@
               "example": "inspections",
               "type": "string"
             }
+          },
+          {
+            "name": "purpose",
+            "required": false,
+            "in": "query",
+            "description": "Solo la app móvil (B-07): `record-attachment` marca la subida como pendiente de enlazar a un registro; si no se enlaza en `UPLOAD_ORPHAN_TTL_DAYS` (14) se borra. Sin él (el ERP) el archivo no se borra nunca. El mismo contenido subido otra vez por la misma organización devuelve la `key` existente (201 con `Idempotent-Replayed: true`).",
+            "schema": {
+              "enum": [
+                "record-attachment"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -17168,6 +17416,63 @@
           }
         ],
         "summary": "Subir un archivo privado (PDF, JPEG, PNG, WEBP, GIF)",
+        "tags": [
+          "Uploads"
+        ]
+      }
+    },
+    "/v1/uploads/by-hash/{sha256}": {
+      "get": {
+        "description": "Subida de la organización activa con ese SHA-256 (hexadecimal en minúsculas), para no subir dos veces la misma foto (B-07). Solo la organización activa; nunca otras.",
+        "operationId": "UploadsController_byHash_v1",
+        "parameters": [
+          {
+            "name": "sha256",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadByHashResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no hay una subida con esa huella en tu organización",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: la huella no tiene el formato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buscar una subida por su huella",
         "tags": [
           "Uploads"
         ]
@@ -21888,7 +22193,12 @@
           "intakeDate": {
             "type": "string",
             "example": "2026-03-15",
-            "description": "Fecha de ingreso y pesaje en báscula (YYYY-MM-DD); no futura"
+            "description": "Fecha de ingreso y pesaje en báscula (YYYY-MM-DD); no futura. Obligatoria si no llega `intakeAt`; con `intakeAt` debe ser su día en America/La_Paz (o se omite y se deriva)."
+          },
+          "intakeAt": {
+            "type": "string",
+            "example": "2026-11-30T09:42:00-04:00",
+            "description": "Instante del pesaje, ISO 8601 **con zona** (B-06). No futuro (5 min de tolerancia). Con él, `intakeDate` se deriva en America/La_Paz."
           },
           "harvestYear": {
             "type": "number",
@@ -21926,7 +22236,6 @@
         },
         "required": [
           "terroirId",
-          "intakeDate",
           "grossWeightKg",
           "tareWeightKg"
         ]
@@ -22467,6 +22776,50 @@
           "contactEmail",
           "ownerEmail",
           "ownerFullName"
+        ]
+      },
+      "CreateRecordAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "target": {
+            "$ref": "#/components/schemas/RecordAttachmentTargetDto"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SCALE_TICKET",
+              "GRAPE_PHOTO",
+              "ADDITIVE_LABEL",
+              "PHOTO",
+              "LAB_REPORT",
+              "PHYTO_REPORT",
+              "DO_CERTIFICATE",
+              "OTHER"
+            ],
+            "description": "Tipos por destino: pesaje (`SCALE_TICKET`, `GRAPE_PHOTO`, `PHOTO`, `OTHER`); madurez (`PHOTO`, `LAB_REPORT`, `OTHER`); dictamen (`PHYTO_REPORT`, `GRAPE_PHOTO`, `PHOTO`, `OTHER`); lectura (`PHOTO`, `OTHER`); tratamiento (`ADDITIVE_LABEL`, `PHOTO`, `OTHER`); parcela (`PHOTO`, `DO_CERTIFICATE`, `OTHER`). Otro → 422 en `kind`."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Ticket báscula"
+          },
+          "key": {
+            "type": "string",
+            "example": "org/5f1c0000-0000-4000-8000-000000000000/fotos/2026/11/x.jpg",
+            "description": "`key` de `POST /v1/uploads` de esta bodega (subida desde B-07); si no → 422 en `key`"
+          }
+        },
+        "required": [
+          "target",
+          "kind",
+          "title",
+          "key"
         ]
       },
       "CreateTerroirCorrectionDto": {
@@ -24400,6 +24753,12 @@
             "type": "string",
             "example": "2026-03-15"
           },
+          "intakeAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Instante del pesaje si el cliente lo envió (B-06); `null` en los pesajes con solo fecha"
+          },
           "harvestYear": {
             "type": "number",
             "example": 2026
@@ -24538,6 +24897,7 @@
           "terroirId",
           "harvestBatchCode",
           "intakeDate",
+          "intakeAt",
           "harvestYear",
           "grossWeightKg",
           "tareWeightKg",
@@ -30898,6 +31258,110 @@
           "INDEXER_GAP"
         ]
       },
+      "RecordAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "target": {
+            "$ref": "#/components/schemas/RecordAttachmentTargetDto"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SCALE_TICKET",
+              "GRAPE_PHOTO",
+              "ADDITIVE_LABEL",
+              "PHOTO",
+              "LAB_REPORT",
+              "PHYTO_REPORT",
+              "DO_CERTIFICATE",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Ticket báscula"
+          },
+          "key": {
+            "type": "string",
+            "description": "Para verlo: `GET /v1/uploads/url?key=` (URL firmada de corta vida)"
+          },
+          "mimeType": {
+            "type": "string",
+            "nullable": true,
+            "example": "image/jpeg"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "nullable": true,
+            "example": 254301
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-11-30T12:00:00.000Z"
+          },
+          "createdBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TraceActorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "clientRecordId",
+          "target",
+          "kind",
+          "title",
+          "key",
+          "mimeType",
+          "sizeBytes",
+          "sha256",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "RecordAttachmentTargetDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "HARVEST_BATCH",
+              "MATURITY_ANALYSIS",
+              "PHYTO_DECISION",
+              "FERMENTATION_LOG",
+              "TREATMENT",
+              "TERROIR"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id del servidor o `clientRecordId` del registro"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
       "RejectApplicationDto": {
         "type": "object",
         "properties": {
@@ -33618,6 +34082,28 @@
             "example": "https://storage.supabase.co/logos/new-logo.png"
           }
         }
+      },
+      "UploadByHashResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "org/5f1c0000-0000-4000-8000-000000000000/fotos/2026/11/x.jpg"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 254301
+          },
+          "mimeType": {
+            "type": "string",
+            "example": "image/jpeg"
+          }
+        },
+        "required": [
+          "key",
+          "sizeBytes",
+          "mimeType"
+        ]
       },
       "UploadResponseDto": {
         "type": "object",
