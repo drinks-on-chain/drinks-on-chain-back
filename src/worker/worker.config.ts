@@ -45,6 +45,9 @@ export const workerEnvValidationSchema = Joi.object({
   // App móvil (B-07): días que una foto subida con purpose=record-attachment
   // espera su enlace antes de que `uploads.orphan-cleanup` la borre
   UPLOAD_ORPHAN_TTL_DAYS: Joi.number().integer().min(7).default(14),
+  // Subidas por tus (B-13): la limpieza de las incompletas caducadas
+  TUS_ENABLED: Joi.boolean().optional(),
+  TUS_EXPIRATION_HOURS: Joi.number().integer().min(1).max(720).optional(),
 
   // Latido para el healthcheck del contenedor
   WORKER_HEARTBEAT_FILE: Joi.string().default(

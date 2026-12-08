@@ -2,6 +2,19 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: guardia del cierre del expediente y subida reanudable (B-12, B-13)
+
+### Añadido
+
+- **B-12 · Teléfonos con registros sin enviar.** El cierre del expediente tiene un requisito más, `NO_PENDING_DEVICE_RECORDS` (el último de la lista): no se cierra si algún teléfono activo de la bodega informó en el latido (B-05) registros de ese lote sin enviar en los últimos `DOSSIER_DEVICE_HEARTBEAT_DAYS` (7). La vista previa gana `pendingDevices` y `staleDevices` (teléfonos con sesión en la bodega sin latido en ese plazo: aviso, no bloquea). El propietario puede cerrar igualmente con `overridePendingDevices: true` y `overrideReason` (10–500 caracteres), que queda en la bitácora; otro rol recibe 403. La huella del expediente no cambia (el motivo no entra en el contenido canónico).
+- **B-13 · Subida reanudable (tus 1.0).** `POST|HEAD|PATCH /v1/uploads/tus` para fotos y PDF en redes inestables: mismo acceso que la API (Bearer y `X-Device-Id`, solo personal de bodega), metadatos `filename`, `mimeType`, `sha256`, `folder` y `clientRecordId` opcional, mismos tipos y límites que `POST /v1/uploads`. Al terminar se comprueba la huella (`422 FILE_HASH_MISMATCH` si no coincide) y el archivo sigue el mismo camino que `POST /v1/uploads` (tipo por contenido, deduplicación, `key`), devuelta en `X-Upload-Key` (también en `HEAD` de una subida terminada). Una subida de otra persona u organización no existe (404). Límites por persona en Redis (30 creaciones y 600 trozos por minuto), trozos de hasta `TUS_CHUNK_MAX_BYTES` (1 MB). Las subidas abandonadas se borran cada hora (`uploads.tus-expired-cleanup`, tras `TUS_EXPIRATION_HOURS`, 72). Dependencias `@tus/server` 1.10.2, `@tus/s3-store` 1.9.1 y `@tus/file-store` 1.5.1.
+- `AccessTokenVerifier` (`auth/guards/access-token.guard.ts`): la verificación del acceso del guard, reutilizable fuera de Nest; el guard se comporta igual.
+
+### Despliegue
+
+- **Orden (R4):** los mocks y el ERP deben conocer la clave `NO_PENDING_DEVICE_RECORDS` antes de desplegar este backend.
+- **`TUS_ENABLED` es `false` por defecto**: la ruta tus no existe hasta activarla (API y worker). Con más de una instancia de la API hace falta afinidad por subida o un bloqueo compartido (tus usa un bloqueo en memoria).
+
 ## Sin publicar · App móvil: envío en lote (B-11)
 
 ### Añadido

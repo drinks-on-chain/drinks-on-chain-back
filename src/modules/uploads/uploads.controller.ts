@@ -69,7 +69,7 @@ export class UploadsController {
   @ApiOperation({
     summary: 'Subir un archivo privado (PDF, JPEG, PNG, WEBP, GIF)',
     description:
-      'Solo personal de una organización (no consumidores). El tipo se reconoce por el contenido (firma de bytes), no por el nombre ni el MIME declarado; sin SVG. Máximo 5 MB por imagen y 15 MB por PDF. El archivo queda privado bajo el prefijo de la organización activa; se devuelve su `key` (lo que se guarda) y una URL firmada de corta vida para verlo ahora. Para verlo después, `GET /v1/uploads/url?key=`.',
+      'Solo personal de una organización (no consumidores). El tipo se reconoce por el contenido (firma de bytes), no por el nombre ni el MIME declarado; sin SVG. Máximo 5 MB por imagen y 15 MB por PDF. El archivo queda privado bajo el prefijo de la organización activa; se devuelve su `key` (lo que se guarda) y una URL firmada de corta vida para verlo ahora. Para verlo después, `GET /v1/uploads/url?key=`. Subida reanudable para la app móvil (B-13, si `TUS_ENABLED`): protocolo tus 1.0 en `/v1/uploads/tus` (POST crea con `Upload-Length` y `Upload-Metadata` filename, mimeType, sha256, folder y opcional clientRecordId; HEAD da `Upload-Offset`; PATCH envía trozos `application/offset+octet-stream`). Mismo acceso (Bearer y `X-Device-Id`), mismos tipos y límites; al terminar responde `X-Upload-Key` con la `key` y `422 FILE_HASH_MISMATCH` si la huella no coincide.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiQuery({

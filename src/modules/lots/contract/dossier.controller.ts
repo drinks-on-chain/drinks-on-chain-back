@@ -67,7 +67,7 @@ export class DossierController {
     summary: 'Requisitos del cierre del expediente',
     description:
       'Contrato O2 §10: `BOTTLED`, `LAB_CONFORMING`, `BOTTLE_CODES_READY`, `NO_OPEN_COMPLIANCE_ISSUES` y ' +
-      '`NO_OPEN_SOURCES`. `hashPreview` es la huella del contenido canónico actual (el de ' +
+      '`NO_OPEN_SOURCES`; desde B-12, `NO_PENDING_DEVICE_RECORDS` (ningún teléfono declara en su latido registros de este lote sin enviar; `pendingDevices` los lista y `staleDevices` avisa de los que no dan señales). `hashPreview` es la huella del contenido canónico actual (el de ' +
       '`GET …/dossier/canonical`, con `closedAt` y `closedBy` en `null`): no cambia mientras no cambien los ' +
       'registros del lote; la huella definitiva incluye además la fecha y el autor del cierre. `null` si el ' +
       'lote aún no está embotellado; con el expediente cerrado, la huella definitiva.',
@@ -104,9 +104,13 @@ export class DossierController {
     @TenantId() wineryId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Body() _dto: CloseDossierDto,
+    @Body() dto: CloseDossierDto,
   ): Promise<LotDossierDto> {
-    return this.dossier.close(wineryId, id, user.id);
+    return this.dossier.close(wineryId, id, user.id, {
+      role: user.role,
+      overridePendingDevices: dto.overridePendingDevices,
+      overrideReason: dto.overrideReason,
+    });
   }
 
   @Get(':id/dossier')

@@ -297,6 +297,7 @@ Motivo ausente en una acción del back office sobre terceros (`@RequiresReason()
 | `TRC_DATE_IN_FUTURE` | 422 | Fecha futura |
 | `TRC_DATE_BEFORE_PREVIOUS_STAGE` | 422 | Fecha anterior a la etapa previa |
 | `TRC_FILE_NOT_FOUND` | 422 | `key` de archivo inexistente o ajena |
+| `FILE_HASH_MISMATCH` | 422 | Subida por tus (B-13): el SHA-256 del archivo terminado no es el declarado en `Upload-Metadata` (no se guarda nada) |
 | `TRC_REPORT_TOO_LARGE` | 422 | Reporte con más de 10 000 filas |
 | `TRC_PLATFORM_READ_ONLY` | 403 | Escritura de la plataforma en la trazabilidad (S-25) |
 | `PUB_CODE_NOT_FOUND` | 404 | Pasaporte inexistente |
@@ -481,3 +482,14 @@ async handleWebhook(@Body() payload: unknown, @Headers() headers: Record<string,
   return { received: true };
 }
 ```
+
+---
+
+## Subida reanudable por tus (B-13)
+
+`POST|HEAD|PATCH|DELETE /v1/uploads/tus[/:id]` (solo con `TUS_ENABLED=true`) sigue el protocolo tus 1.0 (`creation`, `expiration`, `termination`): sus respuestas **no** llevan el envoltorio `{ success, data }` y usan las cabeceras de tus (`Tus-Resumable`, `Upload-Offset`, `Upload-Length`, `Location`, `Upload-Expires`). No aparece en `openapi.json` como operaciones.
+
+- Cada petición exige el acceso (`Authorization: Bearer`) y, en sesiones de la app, `X-Device-Id`, igual que el resto de la API; solo personal de una bodega.
+- Creación: `Upload-Metadata` con `filename`, `mimeType`, `sha256` y `folder` (obligatorios) y `clientRecordId` (opcional). `Upload-Length` hasta el máximo del tipo (5 MB imagen, 15 MB PDF).
+- Al terminar, la respuesta lleva `X-Upload-Key` con la `key` (la misma que daría `POST /v1/uploads`; si el archivo ya estaba subido, la existente). Un `HEAD` sobre una subida terminada devuelve también `X-Upload-Key`.
+- Errores de negocio con el envoltorio de error estándar en el cuerpo (JSON): `401` como el resto de la API, `404` (subida de otra organización o persona), `413 FILE_TOO_LARGE`, `422 VALIDATION_ERROR` (metadatos), `422 FILE_TYPE_NOT_ALLOWED`, `422 FILE_HASH_MISMATCH`, `429` (600 `PATCH`/min y 30 creaciones/min por persona, con `Retry-After`).

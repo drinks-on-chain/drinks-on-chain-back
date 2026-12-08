@@ -171,6 +171,8 @@ export const ErrorCode = {
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
   /** 404 · El archivo no existe o no es de tu organización. */
   FILE_NOT_FOUND: 'FILE_NOT_FOUND',
+  /** 422 · Subida por tus (B-13): el SHA-256 del archivo no es el declarado en `Upload-Metadata`. */
+  FILE_HASH_MISMATCH: 'FILE_HASH_MISMATCH',
 
   // ── Trazabilidad ──────────────────────────────────────────
   /** 409 · La cuba ya pasó a un lote de crianza. */

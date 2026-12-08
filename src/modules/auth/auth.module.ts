@@ -8,7 +8,10 @@ import { AuthController } from './auth.controller';
 import { SessionsModule } from './sessions/sessions.module';
 import { AccessTokenService } from './sessions/access-token.service';
 import { LoginAttemptsService } from './rate-limit/login-attempts.service';
-import { AccessTokenGuard } from './guards/access-token.guard';
+import {
+  AccessTokenGuard,
+  AccessTokenVerifier,
+} from './guards/access-token.guard';
 import { AuthorizationGuard } from './guards/authorization.guard';
 import { TenantGuard } from './guards/tenant.guard';
 import { MfaCrypto } from './mfa/mfa-crypto';
@@ -38,6 +41,7 @@ import { DeviceRegistryService } from '@modules/devices/device-registry.service'
     AccessTokenService,
     LoginAttemptsService,
     AccessTokenGuard,
+    AccessTokenVerifier,
     AuthorizationGuard,
     TenantGuard,
     MfaCrypto,
@@ -50,6 +54,7 @@ import { DeviceRegistryService } from '@modules/devices/device-registry.service'
     AccessTokenService,
     SessionsModule,
     AccessTokenGuard,
+    AccessTokenVerifier,
     AuthorizationGuard,
     TenantGuard,
     MfaService,

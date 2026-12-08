@@ -35,7 +35,9 @@ export type DossierRequirementKey =
   | 'LAB_CONFORMING'
   | 'BOTTLE_CODES_READY'
   | 'NO_OPEN_COMPLIANCE_ISSUES'
-  | 'NO_OPEN_SOURCES';
+  | 'NO_OPEN_SOURCES'
+  /** B-12: ningún teléfono declara registros de este lote sin enviar. */
+  | 'NO_PENDING_DEVICE_RECORDS';
 
 export interface DossierRequirement {
   key: DossierRequirementKey;
@@ -59,6 +61,110 @@ export interface DossierReadinessInput {
   openComplianceIssues: number;
   /** Crianzas y destilaciones abiertas (ni embotelladas ni descartadas). */
   openSources: number;
+  /** Teléfonos con registros de este lote sin enviar que bloquean (B-12). */
+  pendingDevices?: PendingDevice[];
+}
+
+// ── Pendientes en los teléfonos (B-12) ─────────────────────────────────────
+
+/** Días de vigencia del latido de un teléfono para el cierre (B-12). */
+export const DEFAULT_DOSSIER_DEVICE_HEARTBEAT_DAYS = 7;
+const DAY_MS = 24 * 3600 * 1000;
+
+/** Teléfono con registros del lote sin enviar, según su último latido. */
+export interface PendingDevice {
+  deviceId: string;
+  deviceName: string;
+  userFullName: string;
+  pendingCount: number;
+  oldestPendingAt: string;
+  lastHeartbeatAt: string | null;
+}
+
+/** Teléfono que no da señales desde hace días (solo aviso). */
+export interface StaleDevice {
+  deviceId: string;
+  deviceName: string;
+  userFullName: string;
+  lastHeartbeatAt: string | null;
+}
+
+/** Resumen de pendientes de un teléfono para el lote, tal como se lee de la base. */
+export interface PendingDeviceRow extends Omit<
+  PendingDevice,
+  'oldestPendingAt' | 'lastHeartbeatAt'
+> {
+  oldestPendingAt: Date;
+  reportedAt: Date;
+  lastHeartbeatAt: Date | null;
+  /** Revocación vigente para esta bodega (de la dirección o de la persona). */
+  revoked: boolean;
+}
+
+/**
+ * Teléfonos que bloquean el cierre (B-12): con pendientes del lote, un
+ * latido de los últimos `maxAgeDays` días y sin revocación vigente para la
+ * bodega. Un teléfono revocado o que no da señales no bloquea para siempre.
+ */
+export function blockingPendingDevices(
+  rows: readonly PendingDeviceRow[],
+  now: Date,
+  maxAgeDays: number,
+): PendingDevice[] {
+  const cutoff = now.getTime() - maxAgeDays * DAY_MS;
+  return rows
+    .filter(
+      (r) =>
+        r.pendingCount > 0 && !r.revoked && r.reportedAt.getTime() >= cutoff,
+    )
+    .map((r) => ({
+      deviceId: r.deviceId,
+      deviceName: r.deviceName,
+      userFullName: r.userFullName,
+      pendingCount: r.pendingCount,
+      oldestPendingAt: r.oldestPendingAt.toISOString(),
+      lastHeartbeatAt: r.lastHeartbeatAt?.toISOString() ?? null,
+    }))
+    .sort((a, b) => a.oldestPendingAt.localeCompare(b.oldestPendingAt));
+}
+
+/**
+ * Teléfonos sin revocar cuyo último latido es de hace más de `maxAgeDays`
+ * días (o que nunca lo enviaron): aviso en la vista previa, nunca bloqueo.
+ */
+export function staleDevices(
+  devices: readonly (StaleDevice & {
+    lastHeartbeat: Date | null;
+    revoked: boolean;
+  })[],
+  now: Date,
+  maxAgeDays: number,
+): StaleDevice[] {
+  const cutoff = now.getTime() - maxAgeDays * DAY_MS;
+  return devices
+    .filter(
+      (d) =>
+        !d.revoked &&
+        (d.lastHeartbeat === null || d.lastHeartbeat.getTime() < cutoff),
+    )
+    .map(({ deviceId, deviceName, userFullName, lastHeartbeatAt }) => ({
+      deviceId,
+      deviceName,
+      userFullName,
+      lastHeartbeatAt,
+    }));
+}
+
+function pendingDevicesMessage(devices: readonly PendingDevice[]): string {
+  if (devices.length === 0) {
+    return 'Ningún teléfono tiene registros de este lote sin enviar';
+  }
+  const list = devices
+    .map((d) => `${d.deviceName} (${d.userFullName}, ${d.pendingCount})`)
+    .join(', ');
+  return devices.length === 1
+    ? `1 teléfono tiene registros de este lote sin enviar: ${list}`
+    : `${devices.length} teléfonos tienen registros de este lote sin enviar: ${list}`;
 }
 
 const LAB_MESSAGES: Record<DossierLabStatus, string> = {
@@ -69,7 +175,10 @@ const LAB_MESSAGES: Record<DossierLabStatus, string> = {
   NON_CONFORMING: 'El análisis de laboratorio vigente no es conforme',
 };
 
-/** Los cinco requisitos del cierre (§10), en el orden del contrato. */
+/**
+ * Los requisitos del cierre (§10), en el orden del contrato, más el de los
+ * pendientes en los teléfonos (B-12) al final.
+ */
 export function dossierRequirements(
   input: DossierReadinessInput,
 ): DossierRequirement[] {
@@ -120,6 +229,11 @@ export function dossierRequirements(
         input.openSources === 0
           ? 'Sin crianzas ni destilaciones abiertas'
           : `${input.openSources} crianzas o destilaciones abiertas: descártalas antes de cerrar`,
+    },
+    {
+      key: 'NO_PENDING_DEVICE_RECORDS',
+      met: (input.pendingDevices ?? []).length === 0,
+      message: pendingDevicesMessage(input.pendingDevices ?? []),
     },
   ];
 }

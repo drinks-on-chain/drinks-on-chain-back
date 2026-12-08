@@ -76,15 +76,22 @@ const UUID_RE =
  */
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
-  private readonly logger = new Logger(AccessTokenGuard.name);
-
   constructor(
     private readonly reflector: Reflector,
     private readonly accessTokens: AccessTokenService,
     private readonly revocations: SessionRevocationStore,
     private readonly sessions: SessionsService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) {
+    this.verifier = new AccessTokenVerifier(
+      accessTokens,
+      revocations,
+      sessions,
+      prisma,
+    );
+  }
+
+  private readonly verifier: AccessTokenVerifier;
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') {
@@ -114,6 +121,47 @@ export class AccessTokenGuard implements CanActivate {
       );
     }
 
+    const user = await this.verifier.verify(
+      token,
+      request.headers[DEVICE_ID_HEADER],
+    );
+    (request as Request & { user: AuthenticatedUser }).user = user;
+    setRequestContext({
+      userId: user.id,
+      sessionId: user.sessionId,
+      audience: user.audience,
+      organizationId: user.organizationId,
+      organizationType: user.organizationType,
+      role: user.role,
+      // La bitácora copia `deviceId` a `sourceDeviceId` (el `Device.id`)
+      ...(user.deviceId && { deviceId: user.deviceId }),
+    });
+    return true;
+  }
+}
+
+/**
+ * Comprobación de un token de acceso y de su sesión, la del guard global
+ * (contrato O0 §6, B-05), sin depender de Nest: la usan `AccessTokenGuard` en
+ * cada petición y las subidas por tus (B-13), que corren fuera de Nest.
+ * Devuelve la persona autenticada o lanza el 401 correspondiente.
+ */
+@Injectable()
+export class AccessTokenVerifier {
+  private readonly logger = new Logger(AccessTokenGuard.name);
+
+  constructor(
+    private readonly accessTokens: AccessTokenService,
+    private readonly revocations: SessionRevocationStore,
+    private readonly sessions: SessionsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /** `deviceHeader`: la cabecera `X-Device-Id` (las sesiones web la ignoran). */
+  async verify(
+    token: string,
+    deviceHeader: unknown,
+  ): Promise<AuthenticatedUser> {
     let claims: AccessTokenClaims;
     try {
       claims = await this.accessTokens.verify(token);
@@ -194,7 +242,7 @@ export class AccessTokenGuard implements CanActivate {
     const mobile = session.clientType === SessionClientTypeEnum.MOBILE;
     if (mobile) {
       // B-05: la cabecera debe ser la instalación de la sesión
-      const header = request.headers[DEVICE_ID_HEADER];
+      const header = deviceHeader;
       if (
         typeof header !== 'string' ||
         !session.device ||
@@ -273,18 +321,7 @@ export class AccessTokenGuard implements CanActivate {
       clientType: mobile ? 'MOBILE' : 'WEB',
       deviceId: mobile ? (session.deviceId ?? null) : null,
     };
-    (request as Request & { user: AuthenticatedUser }).user = user;
-    setRequestContext({
-      userId: user.id,
-      sessionId: user.sessionId,
-      audience: user.audience,
-      organizationId: user.organizationId,
-      organizationType: user.organizationType,
-      role: user.role,
-      // La bitácora copia `deviceId` a `sourceDeviceId` (el `Device.id`)
-      ...(user.deviceId && { deviceId: user.deviceId }),
-    });
-    return true;
+    return user;
   }
 
   /**

@@ -8,6 +8,11 @@ import {
   dossierRequirements,
   DossierSource,
   sealDossier,
+  blockingPendingDevices,
+  DEFAULT_DOSSIER_DEVICE_HEARTBEAT_DAYS,
+  PendingDevice,
+  StaleDevice,
+  staleDevices,
 } from './domain/dossier';
 import {
   bottleLeafHash,
@@ -66,6 +71,97 @@ export interface DossierData {
   openSourceIds: string[];
   /** Membresías que aparecen en el expediente. */
   membershipIds: string[];
+  /** Teléfonos con registros del lote sin enviar que bloquean el cierre (B-12). */
+  pendingDevices: PendingDevice[];
+  /** Teléfonos de la bodega sin señales recientes (aviso, B-12). */
+  staleDevices: StaleDevice[];
+}
+
+/** `DOSSIER_DEVICE_HEARTBEAT_DAYS` (validada al arrancar; 7 por defecto). */
+export function dossierDeviceHeartbeatDays(): number {
+  const n = Number(process.env.DOSSIER_DEVICE_HEARTBEAT_DAYS);
+  return Number.isInteger(n) && n >= 1
+    ? n
+    : DEFAULT_DOSSIER_DEVICE_HEARTBEAT_DAYS;
+}
+
+const deviceName = (d: { name: string | null; model: string | null }) =>
+  d.name ?? d.model ?? 'Teléfono';
+
+/**
+ * Teléfonos que declaran pendientes del lote y teléfonos de la bodega sin
+ * señales (B-12). Solo dispositivos de esta bodega; los nombres son los de
+ * la cuenta de cada persona. Las reglas están en `domain/dossier.ts`.
+ */
+async function deviceState(
+  client: DbClient,
+  wineryId: string,
+  lotId: string,
+  now: Date,
+): Promise<{ pendingDevices: PendingDevice[]; staleDevices: StaleDevice[] }> {
+  const revokedHere = {
+    where: {
+      liftedAt: null,
+      OR: [{ organizationId: null }, { organizationId: wineryId }],
+    },
+    select: { id: true },
+    take: 1,
+  };
+  const deviceSelect = {
+    id: true,
+    name: true,
+    model: true,
+    lastHeartbeatAt: true,
+    user: { select: { fullName: true } },
+    revocations: revokedHere,
+  } as const;
+  const [pending, devices] = await Promise.all([
+    client.devicePendingSummary.findMany({
+      where: { wineryId, lotId, pendingCount: { gt: 0 } },
+      include: { device: { select: deviceSelect } },
+    }),
+    client.device.findMany({
+      where: {
+        sessions: { some: { activeOrganizationId: wineryId } },
+        user: {
+          memberships: {
+            some: { organizationId: wineryId, status: 'ACTIVE' },
+          },
+        },
+      },
+      select: deviceSelect,
+      orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
+    }),
+  ]);
+  const days = dossierDeviceHeartbeatDays();
+  return {
+    pendingDevices: blockingPendingDevices(
+      pending.map((p) => ({
+        deviceId: p.device.id,
+        deviceName: deviceName(p.device),
+        userFullName: p.device.user.fullName,
+        pendingCount: p.pendingCount,
+        oldestPendingAt: p.oldestPendingAt,
+        reportedAt: p.reportedAt,
+        lastHeartbeatAt: p.device.lastHeartbeatAt,
+        revoked: p.device.revocations.length > 0,
+      })),
+      now,
+      days,
+    ),
+    staleDevices: staleDevices(
+      devices.map((d) => ({
+        deviceId: d.id,
+        deviceName: deviceName(d),
+        userFullName: d.user.fullName,
+        lastHeartbeatAt: d.lastHeartbeatAt?.toISOString() ?? null,
+        lastHeartbeat: d.lastHeartbeatAt,
+        revoked: d.revocations.length > 0,
+      })),
+      now,
+      days,
+    ),
+  };
 }
 
 function isOpenSource(source: {
@@ -154,6 +250,7 @@ export async function loadDossierData(
       .map((p) => p.id),
   ];
   const openIssueIds = lot.complianceIssues.map((i) => i.id);
+  const devices = await deviceState(client, lot.wineryId, lot.id, new Date());
   const readiness: DossierReadinessInput = {
     bottles: lot.bottlingBatch?.totalBottlesPackaged ?? null,
     labStatus,
@@ -162,6 +259,7 @@ export async function loadDossierData(
     duplicatedActiveSerials,
     openComplianceIssues: openIssueIds.length,
     openSources: openSourceIds.length,
+    pendingDevices: devices.pendingDevices,
   };
   const requirements = dossierRequirements(readiness);
 
@@ -192,6 +290,8 @@ export async function loadDossierData(
     openIssueIds,
     openSourceIds,
     membershipIds: [...new Set(membershipIds)],
+    pendingDevices: devices.pendingDevices,
+    staleDevices: devices.staleDevices,
   };
 }
 

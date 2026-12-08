@@ -1671,6 +1671,7 @@ describe('Ola 2 · bloque B: embotellado, códigos de botella y expediente (e2e)
         BOTTLE_CODES_READY: false,
         NO_OPEN_COMPLIANCE_ISSUES: true,
         NO_OPEN_SOURCES: false,
+        NO_PENDING_DEVICE_RECORDS: true,
       });
       const close = await checked(
         'post',

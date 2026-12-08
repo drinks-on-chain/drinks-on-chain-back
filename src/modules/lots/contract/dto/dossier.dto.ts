@@ -1,5 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { Equals } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  Equals,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
 import { TraceActorDto } from '@modules/lots/dto/lot.dto';
 import { DossierAnchorDto } from '@modules/chain/dto/chain-common.dto';
 
@@ -10,6 +19,8 @@ export const DOSSIER_REQUIREMENT_KEYS = [
   'BOTTLE_CODES_READY',
   'NO_OPEN_COMPLIANCE_ISSUES',
   'NO_OPEN_SOURCES',
+  // B-12: los teléfonos no tienen registros de este lote sin enviar
+  'NO_PENDING_DEVICE_RECORDS',
 ] as const;
 
 export class DossierRequirementDto {
@@ -37,12 +48,73 @@ export class DossierPreviewDto {
     description: 'SHA-256 hex del contenido canónico si se cerrara ahora',
   })
   hashPreview!: string | null;
+
+  @ApiProperty({
+    type: () => DossierPendingDeviceDto,
+    isArray: true,
+    description:
+      'Teléfonos con registros de este lote sin enviar (B-12): bloquean el cierre salvo que la dirección lo fuerce',
+  })
+  pendingDevices!: DossierPendingDeviceDto[];
+
+  @ApiProperty({
+    type: () => DossierStaleDeviceDto,
+    isArray: true,
+    description:
+      'Teléfonos de la bodega sin latido en los últimos `DOSSIER_DEVICE_HEARTBEAT_DAYS` días: solo aviso',
+  })
+  staleDevices!: DossierStaleDeviceDto[];
 }
+
+export class DossierStaleDeviceDto {
+  @ApiProperty({ format: 'uuid' })
+  deviceId!: string;
+
+  @ApiProperty({ example: 'Teléfono báscula' })
+  deviceName!: string;
+
+  @ApiProperty({ example: 'Ana Pérez' })
+  userFullName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  lastHeartbeatAt!: string | null;
+}
+
+export class DossierPendingDeviceDto extends DossierStaleDeviceDto {
+  @ApiProperty({ example: 5 })
+  pendingCount!: number;
+
+  @ApiProperty({ example: '2026-11-30T10:00:00.000Z' })
+  oldestPendingAt!: string;
+}
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class CloseDossierDto {
   @ApiProperty({ type: Boolean, enum: [true], example: true })
   @Equals(true, { message: 'confirm debe ser true' })
   confirm!: true;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo OWNER (B-12): cierra aunque haya teléfonos con registros del lote sin enviar. Los demás requisitos se siguen exigiendo. Queda en la bitácora, no en el expediente',
+  })
+  @IsOptional()
+  @IsBoolean()
+  overridePendingDevices?: boolean;
+
+  @ApiPropertyOptional({
+    minLength: 10,
+    maxLength: 500,
+    description: 'Obligatorio con `overridePendingDevices: true`',
+  })
+  @ValidateIf((o: CloseDossierDto) => o.overridePendingDevices === true)
+  @Transform(trim)
+  @IsString()
+  @MinLength(10)
+  @MaxLength(500)
+  overrideReason?: string;
 }
 
 export class DossierBottleCodesDto {

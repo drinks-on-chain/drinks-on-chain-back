@@ -317,7 +317,7 @@ describe('requisitos del cierre del expediente (§10)', () => {
       .filter((r) => !r.met)
       .map((r) => r.key);
 
-  it('los cinco requisitos, en el orden del contrato, cumplidos', () => {
+  it('los requisitos, en el orden del contrato (y el de los teléfonos de B-12 al final), cumplidos', () => {
     const requirements = dossierRequirements(ready);
     expect(requirements.map((r) => r.key)).toEqual([
       'BOTTLED',
@@ -325,6 +325,7 @@ describe('requisitos del cierre del expediente (§10)', () => {
       'BOTTLE_CODES_READY',
       'NO_OPEN_COMPLIANCE_ISSUES',
       'NO_OPEN_SOURCES',
+      'NO_PENDING_DEVICE_RECORDS',
     ]);
     expect(requirements.every((r) => r.met && r.message.length > 0)).toBe(true);
   });

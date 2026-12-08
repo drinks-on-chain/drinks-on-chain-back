@@ -150,6 +150,12 @@ export const envValidationSchema = Joi.object({
   SYNC_OVERLAP_SECONDS: Joi.number().integer().min(60).optional(),
   SYNC_HARVEST_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
   SYNC_READINGS_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
+  // Cierre del expediente (B-12): días de vigencia del latido de un teléfono
+  DOSSIER_DEVICE_HEARTBEAT_DAYS: Joi.number()
+    .integer()
+    .min(1)
+    .max(60)
+    .optional(),
   // Envío en lote (B-11): presupuesto de tiempo por petición (ms)
   SYNC_PUSH_BUDGET_MS: Joi.number().integer().min(1000).optional(),
   // Configuración de la app móvil (B-10, GET /v1/mobile/config). Versiones
@@ -184,6 +190,14 @@ export const envValidationSchema = Joi.object({
   MOBILE_STALE_DATA_WARNING_HOURS: Joi.number().integer().min(1).optional(),
   MOBILE_CLOCK_SKEW_WARNING_MINUTES: Joi.number().integer().min(1).optional(),
   RATE_LIMIT_MOBILE_CONFIG_PER_MINUTE: Joi.number().integer().min(1).optional(),
+  // Subida reanudable por tus (B-13): apagada hasta la prueba de concepto
+  TUS_ENABLED: Joi.boolean().optional(),
+  TUS_CHUNK_MAX_BYTES: Joi.number()
+    .integer()
+    .min(64 * 1024)
+    .max(16 * 1024 * 1024)
+    .optional(),
+  TUS_EXPIRATION_HOURS: Joi.number().integer().min(1).max(720).optional(),
   // Compresión de las respuestas JSON (B-08): false si el proxy ya comprime
   HTTP_COMPRESSION_ENABLED: Joi.boolean().optional(),
   // IP real detrás de nginx (SE-06): número de saltos de proxy (1) o lista de Express

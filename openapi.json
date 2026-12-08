@@ -5531,7 +5531,7 @@
     },
     "/v1/lots/{id}/dossier/preview": {
       "get": {
-        "description": "Contrato O2 §10: `BOTTLED`, `LAB_CONFORMING`, `BOTTLE_CODES_READY`, `NO_OPEN_COMPLIANCE_ISSUES` y `NO_OPEN_SOURCES`. `hashPreview` es la huella del contenido canónico actual (el de `GET …/dossier/canonical`, con `closedAt` y `closedBy` en `null`): no cambia mientras no cambien los registros del lote; la huella definitiva incluye además la fecha y el autor del cierre. `null` si el lote aún no está embotellado; con el expediente cerrado, la huella definitiva.",
+        "description": "Contrato O2 §10: `BOTTLED`, `LAB_CONFORMING`, `BOTTLE_CODES_READY`, `NO_OPEN_COMPLIANCE_ISSUES` y `NO_OPEN_SOURCES`; desde B-12, `NO_PENDING_DEVICE_RECORDS` (ningún teléfono declara en su latido registros de este lote sin enviar; `pendingDevices` los lista y `staleDevices` avisa de los que no dan señales). `hashPreview` es la huella del contenido canónico actual (el de `GET …/dossier/canonical`, con `closedAt` y `closedBy` en `null`): no cambia mientras no cambien los registros del lote; la huella definitiva incluye además la fecha y el autor del cierre. `null` si el lote aún no está embotellado; con el expediente cerrado, la huella definitiva.",
         "operationId": "DossierController_preview_v1",
         "parameters": [
           {
@@ -17503,7 +17503,7 @@
     },
     "/v1/uploads": {
       "post": {
-        "description": "Solo personal de una organización (no consumidores). El tipo se reconoce por el contenido (firma de bytes), no por el nombre ni el MIME declarado; sin SVG. Máximo 5 MB por imagen y 15 MB por PDF. El archivo queda privado bajo el prefijo de la organización activa; se devuelve su `key` (lo que se guarda) y una URL firmada de corta vida para verlo ahora. Para verlo después, `GET /v1/uploads/url?key=`.",
+        "description": "Solo personal de una organización (no consumidores). El tipo se reconoce por el contenido (firma de bytes), no por el nombre ni el MIME declarado; sin SVG. Máximo 5 MB por imagen y 15 MB por PDF. El archivo queda privado bajo el prefijo de la organización activa; se devuelve su `key` (lo que se guarda) y una URL firmada de corta vida para verlo ahora. Para verlo después, `GET /v1/uploads/url?key=`. Subida reanudable para la app móvil (B-13, si `TUS_ENABLED`): protocolo tus 1.0 en `/v1/uploads/tus` (POST crea con `Upload-Length` y `Upload-Metadata` filename, mimeType, sha256, folder y opcional clientRecordId; HEAD da `Upload-Offset`; PATCH envía trozos `application/offset+octet-stream`). Mismo acceso (Bearer y `X-Device-Id`), mismos tipos y límites; al terminar responde `X-Upload-Key` con la `key` y `422 FILE_HASH_MISMATCH` si la huella no coincide.",
         "operationId": "UploadsController_uploadFile_v1",
         "parameters": [
           {
@@ -21019,6 +21019,16 @@
               true
             ],
             "example": true
+          },
+          "overridePendingDevices": {
+            "type": "boolean",
+            "description": "Solo OWNER (B-12): cierra aunque haya teléfonos con registros del lote sin enviar. Los demás requisitos se siguen exigiendo. Queda en la bitácora, no en el expediente"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "description": "Obligatorio con `overridePendingDevices: true`"
           }
         },
         "required": [
@@ -24185,6 +24195,43 @@
           "algorithm"
         ]
       },
+      "DossierPendingDeviceDto": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": "string",
+            "example": "Teléfono báscula"
+          },
+          "userFullName": {
+            "type": "string",
+            "example": "Ana Pérez"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "pendingCount": {
+            "type": "number",
+            "example": 5
+          },
+          "oldestPendingAt": {
+            "type": "string",
+            "example": "2026-11-30T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "deviceId",
+          "deviceName",
+          "userFullName",
+          "lastHeartbeatAt",
+          "pendingCount",
+          "oldestPendingAt"
+        ]
+      },
       "DossierPreviewDto": {
         "type": "object",
         "properties": {
@@ -24203,12 +24250,28 @@
             "nullable": true,
             "example": "a1b2c3d4e5f6…",
             "description": "SHA-256 hex del contenido canónico si se cerrara ahora"
+          },
+          "pendingDevices": {
+            "description": "Teléfonos con registros de este lote sin enviar (B-12): bloquean el cierre salvo que la dirección lo fuerce",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DossierPendingDeviceDto"
+            }
+          },
+          "staleDevices": {
+            "description": "Teléfonos de la bodega sin latido en los últimos `DOSSIER_DEVICE_HEARTBEAT_DAYS` días: solo aviso",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DossierStaleDeviceDto"
+            }
           }
         },
         "required": [
           "ready",
           "requirements",
-          "hashPreview"
+          "hashPreview",
+          "pendingDevices",
+          "staleDevices"
         ]
       },
       "DossierRequirementDto": {
@@ -24221,7 +24284,8 @@
               "LAB_CONFORMING",
               "BOTTLE_CODES_READY",
               "NO_OPEN_COMPLIANCE_ISSUES",
-              "NO_OPEN_SOURCES"
+              "NO_OPEN_SOURCES",
+              "NO_PENDING_DEVICE_RECORDS"
             ]
           },
           "met": {
@@ -24236,6 +24300,33 @@
           "key",
           "met",
           "message"
+        ]
+      },
+      "DossierStaleDeviceDto": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": "string",
+            "example": "Teléfono báscula"
+          },
+          "userFullName": {
+            "type": "string",
+            "example": "Ana Pérez"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "deviceId",
+          "deviceName",
+          "userFullName",
+          "lastHeartbeatAt"
         ]
       },
       "DossierVerificationCheckKey": {

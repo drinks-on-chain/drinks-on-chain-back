@@ -5,6 +5,8 @@ import { AuditAction } from '@shared/audit/audit.actions';
 import { OutboxService } from '@shared/outbox/outbox.service';
 import { QUEUE_CHAIN } from '@shared/queue/queue.constants';
 import { ErrorCode } from '@shared/exceptions/error-codes';
+import { AppException } from '@shared/exceptions/app.exception';
+import type { PendingDevice, StaleDevice } from './domain/dossier';
 import { ConfigService } from '@nestjs/config';
 import { toDossierAnchor } from '@modules/chain/anchor/anchor-view';
 import { chainSettingsFromConfig } from '@modules/chain/chain.config';
@@ -53,7 +55,19 @@ export interface DossierPreviewView {
   ready: boolean;
   requirements: DossierRequirement[];
   hashPreview: string | null;
+  /** B-12 */
+  pendingDevices: PendingDevice[];
+  staleDevices: StaleDevice[];
 }
+
+/** Cierre forzado con teléfonos pendientes (B-12, solo OWNER). */
+export interface DossierCloseOptions {
+  role: string | null;
+  overridePendingDevices?: boolean;
+  overrideReason?: string;
+}
+
+const PENDING_REQUIREMENT = 'NO_PENDING_DEVICE_RECORDS';
 
 export interface CanonicalDossier {
   /** JSON canónico (sus bytes UTF-8 son los que se hashean). */
@@ -110,6 +124,8 @@ export class DossierService {
       ready: data.ready,
       requirements: data.requirements,
       hashPreview,
+      pendingDevices: data.pendingDevices,
+      staleDevices: data.staleDevices,
     };
   }
 
@@ -210,7 +226,16 @@ export class DossierService {
     wineryId: string,
     lotId: string,
     userId: string,
+    options: DossierCloseOptions = { role: null },
   ): Promise<LotDossierView> {
+    const override = options.overridePendingDevices === true;
+    if (override && options.role !== 'OWNER') {
+      throw new AppException(
+        403,
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+        'Solo la dirección puede cerrar el expediente con teléfonos pendientes',
+      );
+    }
     await this.prisma.$transaction(async (tx) => {
       const lot = await lockLot(tx, lotId, wineryId);
       await assertDossierOpen(tx, lot.id);
@@ -218,8 +243,11 @@ export class DossierService {
       assertWritable(lot.stage);
       const data = await loadDossierData(tx, lot.id, wineryId);
       if (!data) throw lotNotFound();
-      if (!data.ready) {
-        const missing = data.requirements.filter((r) => !r.met);
+      // Forzado: solo se ignora el requisito de los teléfonos (B-12)
+      const missing = data.requirements.filter(
+        (r) => !r.met && !(override && r.key === PENDING_REQUIREMENT),
+      );
+      if (missing.length > 0) {
         throw ruleError(
           ErrorCode.TRC_DOSSIER_NOT_READY,
           `El expediente no se puede cerrar: ${missing.length === 1 ? 'falta 1 requisito' : `faltan ${missing.length} requisitos`}`,
@@ -235,6 +263,9 @@ export class DossierService {
                 }),
                 ...(r.key === 'NO_OPEN_SOURCES' && {
                   sourceIds: data.openSourceIds,
+                }),
+                ...(r.key === PENDING_REQUIREMENT && {
+                  devices: data.pendingDevices,
                 }),
               },
             }),
@@ -315,6 +346,14 @@ export class DossierService {
           bottleCount: bottleCodes.count,
           bottleMerkleRoot: bottleCodes.merkleRoot,
           closedAt: clock.now.toISOString(),
+          // En la bitácora, nunca en el expediente canónico (R5)
+          ...(override &&
+            data.pendingDevices.length > 0 && {
+              override: {
+                reason: options.overrideReason,
+                pendingDevices: data.pendingDevices,
+              },
+            }),
         },
       });
     }, DOSSIER_TX_OPTIONS);
