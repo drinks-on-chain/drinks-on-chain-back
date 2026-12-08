@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -75,6 +76,12 @@ export class CurrentDeviceController {
   @HttpCode(HttpStatus.OK)
   @Idempotent()
   @ApiHeader(DEVICE_HEADER_DOC)
+  @ApiHeader({
+    name: 'X-App-Version',
+    required: false,
+    description:
+      'Versión de la app (B-10). Si el cuerpo no trae `appVersion`, se registra esta; nunca se usa para rechazar.',
+  })
   @ApiOperation({
     summary: 'Latido del dispositivo',
     description:
@@ -87,8 +94,9 @@ export class CurrentDeviceController {
   heartbeat(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: HeartbeatDto,
+    @Headers('x-app-version') appVersion?: string,
   ): Promise<HeartbeatResponseDto> {
-    return this.devices.heartbeat(user, dto);
+    return this.devices.heartbeat(user, dto, appVersion);
   }
 
   @Post('wipe-confirmation')

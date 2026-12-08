@@ -2,6 +2,14 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: configuración remota y versión mínima (B-10)
+
+### Añadido
+
+- `GET /v1/mobile/config` (pública, `Cache-Control: public, max-age=300`, 60/min por IP con el límite `mobileConfig`): versión mínima y última de la app, enlaces de las tiendas, días máximos sin conectar, fotos (lado mayor, calidad JPEG, solo wifi), ventanas de la descarga (las mismas variables que B-02) y avisos. Sin datos de ninguna bodega.
+- Variables `MOBILE_*` y `RATE_LIMIT_MOBILE_CONFIG_PER_MINUTE`, validadas al arrancar: versiones `MAYOR.MENOR.PARCHE`, la última no menor que la mínima y `MOBILE_MAX_OFFLINE_DAYS` ≤ `SESSION_TTL_MOBILE_DAYS` (si no, la API no arranca).
+- El latido de B-05 devuelve la versión mínima y los días sin conectar de esta configuración, y registra `X-App-Version` en el dispositivo si el cuerpo no trae `appVersion`. La versión **nunca** se usa para rechazar una petición.
+
 ## Sin publicar · App móvil: descarga incremental, límites por persona y compresión (B-02, B-09, B-08)
 
 ### Añadido

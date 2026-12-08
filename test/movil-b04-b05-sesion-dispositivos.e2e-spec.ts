@@ -524,7 +524,7 @@ describe('App móvil · B-04 sesión nativa y B-05 dispositivos (e2e)', () => {
         openapi.expectResponse('post', '/v1/devices/current/heartbeat', res);
         expect(res.body.data).toEqual({
           wipe: false,
-          minSupportedVersion: null,
+          minSupportedVersion: '1.0.0',
           maxOfflineDays: 7,
         });
       }

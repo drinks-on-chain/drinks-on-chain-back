@@ -13,10 +13,7 @@ import {
 } from '@shared/dto/pagination-query.dto';
 import type { Paginated } from '@shared/interfaces/api-response.interface';
 import { AccessTokenService } from '@modules/auth/sessions/access-token.service';
-import {
-  SESSION_SETTINGS,
-  SessionSettings,
-} from '@modules/auth/sessions/session.config';
+import { MOBILE_CONFIG, MobileConfigView } from '@modules/mobile/mobile.config';
 import {
   RevocationReason,
   SessionsService,
@@ -32,8 +29,6 @@ import type {
   TeamDeviceDto,
 } from './dto/devices.dto';
 
-const SECONDS_PER_DAY = 86_400;
-
 /**
  * Dispositivos de la app móvil (B-05): latido, lista y revocación por la
  * persona (todas las bodegas) o por la dirección (solo su bodega), y la
@@ -48,19 +43,23 @@ export class DevicesService {
     private readonly audit: AuditService,
     private readonly sessions: SessionsService,
     private readonly accessTokens: AccessTokenService,
-    @Inject(SESSION_SETTINGS) private readonly settings: SessionSettings,
+    @Inject(MOBILE_CONFIG) private readonly mobile: MobileConfigView,
   ) {}
 
   // ── Latido ────────────────────────────────────────────────────────────────
 
   /**
    * Reemplaza el resumen de pendientes del dispositivo en la bodega activa y
-   * anota versión y desfase del reloj. Telemetría: sin bitácora.
+   * anota versión y desfase del reloj. Telemetría: sin bitácora. La versión
+   * sale del cuerpo o, si no viene, de `X-App-Version` (B-10): solo se
+   * registra, nunca se usa para rechazar nada.
    */
   async heartbeat(
     user: AuthenticatedUser,
     dto: HeartbeatDto,
+    headerVersion?: string | null,
   ): Promise<HeartbeatResponseDto> {
+    const appVersion = dto.appVersion ?? appVersionHeader(headerVersion);
     const deviceId = this.mobileDevice(user);
     const wineryId = user.organizationId;
     const lotIds = [
@@ -108,7 +107,7 @@ export class DevicesService {
         data: {
           lastHeartbeatAt: now,
           lastSeenAt: now,
-          ...(dto.appVersion !== undefined && { appVersion: dto.appVersion }),
+          ...(appVersion !== undefined && { appVersion }),
           ...(dto.clockOffsetMs !== undefined && {
             clockOffsetMs: dto.clockOffsetMs,
           }),
@@ -117,10 +116,8 @@ export class DevicesService {
     });
     return {
       wipe: false,
-      minSupportedVersion: null,
-      maxOfflineDays: Math.round(
-        this.settings.mobileSessionTtlSeconds / SECONDS_PER_DAY,
-      ),
+      minSupportedVersion: this.mobile.minSupportedVersion,
+      maxOfflineDays: this.mobile.maxOfflineDays,
     };
   }
 
@@ -397,6 +394,15 @@ export class DevicesService {
     }
     return user.deviceId;
   }
+}
+
+/** Máximo de `devices.app_version`. */
+const MAX_APP_VERSION_LENGTH = 30;
+
+/** `X-App-Version` usable (texto corto); si no, se ignora. */
+function appVersionHeader(raw: string | null | undefined): string | undefined {
+  const value = raw?.trim();
+  return value && value.length <= MAX_APP_VERSION_LENGTH ? value : undefined;
 }
 
 function deviceNotFound() {

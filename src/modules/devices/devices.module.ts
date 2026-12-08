@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '@shared/prisma/prisma.module';
 import { AuthModule } from '@modules/auth/auth.module';
+import { MobileModule } from '@modules/mobile/mobile.module';
 import {
   AccountDevicesController,
   CurrentDeviceController,
@@ -14,7 +15,7 @@ import { DevicesService } from './devices.service';
  * petición está en `AccessTokenGuard`.
  */
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, MobileModule],
   controllers: [
     CurrentDeviceController,
     AccountDevicesController,

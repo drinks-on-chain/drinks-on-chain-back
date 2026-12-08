@@ -195,6 +195,8 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       'GET /v1/health/live',
       'GET /v1/health/ready',
       'GET /v1/invitations/{token}',
+      // Configuración pública de la app móvil (B-10)
+      'GET /v1/mobile/config',
       'GET /v1/public/bottles/{code}',
       'GET /v1/public/chain/registry',
       'GET /v1/public/collections/images/{imageId}',

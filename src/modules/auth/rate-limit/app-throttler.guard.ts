@@ -22,6 +22,8 @@ export const DEVICE_WIPE_THROTTLER = 'deviceWipe';
 export const IP_CEILING_THROTTLER = 'ipCeiling';
 /** Descarga de la app móvil (`/v1/sync/*`, B-02), por persona (B-09). */
 export const SYNC_THROTTLER = 'sync';
+/** Configuración pública de la app móvil (`/v1/mobile/config`, B-10), por IP. */
+export const MOBILE_CONFIG_THROTTLER = 'mobileConfig';
 
 export const DEFAULT_RATE_LIMITS = {
   globalPerMinute: 300,
@@ -41,6 +43,8 @@ export const DEFAULT_RATE_LIMITS = {
   ipCeilingPerMinute: 2000,
   /** `/v1/sync/*` por persona (B-09). */
   syncPerMinute: 120,
+  /** `GET /v1/mobile/config` por IP (B-10). */
+  mobileConfigPerMinute: 60,
 } as const;
 
 const UUID_RE =
@@ -124,6 +128,9 @@ const PASSPORT_CONTROLLERS: ReadonlySet<string> = new Set([
   'PublicPassportsController',
 ]);
 const SYNC_CONTROLLERS: ReadonlySet<string> = new Set(['SyncController']);
+const MOBILE_CONFIG_CONTROLLERS: ReadonlySet<string> = new Set([
+  'MobileConfigController',
+]);
 const isWipeConfirmation = (context: ExecutionContext): boolean =>
   context.getClass().name === 'CurrentDeviceController' &&
   context.getHandler().name === 'confirmWipe';
@@ -141,6 +148,8 @@ const PUBLIC_WINERIES_CONTROLLERS: ReadonlySet<string> = new Set([
  *   todas las personas, salvo el pasaporte y los perfiles públicos (que ya
  *   tienen su límite);
  * - `sync`: `RATE_LIMIT_SYNC_PER_MINUTE` (120) por persona en `/v1/sync/*`;
+ * - `mobileConfig`: `RATE_LIMIT_MOBILE_CONFIG_PER_MINUTE` (60) por IP en la
+ *   configuración pública de la app (B-10);
  * - `auth`: `RATE_LIMIT_AUTH_PER_MINUTE` (20) por IP y ruta de `/auth/*`, con
  *   límites propios en login, signup y refresh (`@Throttle`);
  * - `passport`: `RATE_LIMIT_PASSPORT_PER_MINUTE` (60) por IP en el pasaporte
@@ -231,6 +240,18 @@ export function throttlerOptionsFromConfig(
         ),
         skipIf: (context) => !SYNC_CONTROLLERS.has(context.getClass().name),
         getTracker: personTracker,
+        generateKey: (_context, tracker, name) => `${name}:${tracker}`,
+      },
+      {
+        name: MOBILE_CONFIG_THROTTLER,
+        ttl: 60_000,
+        limit: positiveInt(
+          config.get('RATE_LIMIT_MOBILE_CONFIG_PER_MINUTE'),
+          DEFAULT_RATE_LIMITS.mobileConfigPerMinute,
+        ),
+        skipIf: (context) =>
+          !MOBILE_CONFIG_CONTROLLERS.has(context.getClass().name),
+        getTracker: ipTracker,
         generateKey: (_context, tracker, name) => `${name}:${tracker}`,
       },
     ],

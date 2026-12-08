@@ -128,7 +128,8 @@ export class HeartbeatResponseDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Versión mínima de la app (B-10; `null` mientras no exista)',
+    description:
+      'Versión mínima de la app (B-10, igual que en `GET /v1/mobile/config`): por debajo, la app solo envía su cola y consulta',
   })
   minSupportedVersion!: string | null;
 

@@ -6,6 +6,7 @@ import {
   DEVICE_WIPE_THROTTLER,
   GLOBAL_THROTTLER,
   IP_CEILING_THROTTLER,
+  MOBILE_CONFIG_THROTTLER,
   personTracker,
   SYNC_THROTTLER,
   unverifiedSubject,
@@ -36,7 +37,7 @@ const skips = (throttler: ThrottlerOptions, controller: string) =>
   throttler.skipIf?.(contextOf(controller)) ?? false;
 
 describe('límites de peticiones (SE-06, IAM-07, PUB-05)', () => {
-  it('siete límites por minuto: global, auth, pasaporte, perfiles públicos, borrado remoto, tope por IP y sync', () => {
+  it('ocho límites por minuto: global, auth, pasaporte, perfiles públicos, borrado remoto, tope por IP, sync y configuración móvil', () => {
     const list = options();
     expect(list.map((t) => [t.name, t.limit, t.ttl])).toEqual([
       [GLOBAL_THROTTLER, 300, 60_000],
@@ -46,7 +47,14 @@ describe('límites de peticiones (SE-06, IAM-07, PUB-05)', () => {
       [DEVICE_WIPE_THROTTLER, 10, 60_000],
       [IP_CEILING_THROTTLER, 2000, 60_000],
       [SYNC_THROTTLER, 120, 60_000],
+      [MOBILE_CONFIG_THROTTLER, 60, 60_000],
     ]);
+  });
+
+  it('configuración móvil (B-10): 60/min por IP solo en su controlador', () => {
+    const mobile = named(options(), MOBILE_CONFIG_THROTTLER);
+    expect(skips(mobile, 'MobileConfigController')).toBe(false);
+    expect(skips(mobile, 'LotsController')).toBe(true);
   });
 
   describe('por persona (B-09)', () => {

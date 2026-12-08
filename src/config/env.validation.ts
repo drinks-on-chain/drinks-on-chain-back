@@ -3,6 +3,8 @@ import {
   assertChainEnvCoherent,
   chainEnvValidationSchema,
 } from '../modules/chain/chain.config';
+import { assertMobileEnvCoherent } from '../modules/mobile/mobile.config';
+import { SEMVER_RE } from '../modules/mobile/semver';
 
 /**
  * Validación de variables de entorno (OP-03).
@@ -148,6 +150,38 @@ export const envValidationSchema = Joi.object({
   SYNC_OVERLAP_SECONDS: Joi.number().integer().min(60).optional(),
   SYNC_HARVEST_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
   SYNC_READINGS_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
+  // Configuración de la app móvil (B-10, GET /v1/mobile/config). Versiones
+  // MAYOR.MENOR.PARCHE; la última no menor que la mínima y los días sin
+  // conexión no más que la sesión móvil (assertMobileEnvCoherent)
+  MOBILE_MIN_SUPPORTED_VERSION: Joi.string()
+    .pattern(SEMVER_RE)
+    .optional()
+    .messages({
+      'string.pattern.base':
+        'MOBILE_MIN_SUPPORTED_VERSION debe ser MAYOR.MENOR.PARCHE',
+    }),
+  MOBILE_LATEST_VERSION: Joi.string().pattern(SEMVER_RE).optional().messages({
+    'string.pattern.base': 'MOBILE_LATEST_VERSION debe ser MAYOR.MENOR.PARCHE',
+  }),
+  MOBILE_UPDATE_URL_ANDROID: Joi.string()
+    .uri({ scheme: ['https'] })
+    .allow('')
+    .optional(),
+  MOBILE_UPDATE_URL_IOS: Joi.string()
+    .uri({ scheme: ['https'] })
+    .allow('')
+    .optional(),
+  MOBILE_MAX_OFFLINE_DAYS: Joi.number().integer().min(1).max(30).optional(),
+  MOBILE_PHOTO_MAX_EDGE_PX: Joi.number()
+    .integer()
+    .min(800)
+    .max(4096)
+    .optional(),
+  MOBILE_PHOTO_JPEG_QUALITY: Joi.number().integer().min(50).max(95).optional(),
+  MOBILE_PHOTO_WIFI_ONLY_DEFAULT: Joi.boolean().optional(),
+  MOBILE_STALE_DATA_WARNING_HOURS: Joi.number().integer().min(1).optional(),
+  MOBILE_CLOCK_SKEW_WARNING_MINUTES: Joi.number().integer().min(1).optional(),
+  RATE_LIMIT_MOBILE_CONFIG_PER_MINUTE: Joi.number().integer().min(1).optional(),
   // Compresión de las respuestas JSON (B-08): false si el proxy ya comprime
   HTTP_COMPRESSION_ENABLED: Joi.boolean().optional(),
   // IP real detrás de nginx (SE-06): número de saltos de proxy (1) o lista de Express
@@ -274,4 +308,6 @@ export const envValidationSchema = Joi.object({
         'any.invalid': 'CORS_ALLOWED_ORIGINS is required in production',
       }),
     }),
-}).custom(assertChainEnvCoherent);
+})
+  .custom(assertChainEnvCoherent)
+  .custom(assertMobileEnvCoherent);

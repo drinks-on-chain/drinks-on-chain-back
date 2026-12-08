@@ -1813,6 +1813,23 @@
         "operationId": "CurrentDeviceController_heartbeat_v1",
         "parameters": [
           {
+            "name": "x-app-version",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "description": "Versión de la app (B-10). Si el cuerpo no trae `appVersion`, se registra esta; nunca se usa para rechazar.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-Device-Id",
             "in": "header",
             "description": "Instalación de la app (`installationId` del login). Obligatoria en las sesiones de la app móvil: si falta o no coincide → 401 `AUTH_TOKEN_INVALID`.",
@@ -6021,6 +6038,30 @@
         "tags": [
           "Tokenization"
         ]
+      }
+    },
+    "/v1/mobile/config": {
+      "get": {
+        "description": "Sin sesión y sin datos de ninguna bodega. Versión mínima y última, enlaces de las tiendas, días máximos sin conectar, fotos y ventanas de la descarga. Cacheable 5 min; 60 por minuto por IP.",
+        "operationId": "MobileConfigController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileConfigDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Configuración de la app móvil",
+        "tags": [
+          "Mobile"
+        ],
+        "security": []
       }
     },
     "/v1/organizations/current": {
@@ -25133,7 +25174,7 @@
           "minSupportedVersion": {
             "type": "string",
             "nullable": true,
-            "description": "Versión mínima de la app (B-10; `null` mientras no exista)"
+            "description": "Versión mínima de la app (B-10, igual que en `GET /v1/mobile/config`): por debajo, la app solo envía su cola y consulta"
           },
           "maxOfflineDays": {
             "type": "number",
@@ -28540,6 +28581,116 @@
           "FAILED"
         ],
         "description": "De la última emisión"
+      },
+      "MobileConfigDto": {
+        "type": "object",
+        "properties": {
+          "minSupportedVersion": {
+            "type": "string",
+            "example": "1.0.0",
+            "description": "Por debajo, la app solo envía su cola y consulta (no captura) y pide actualizar. El servidor nunca rechaza un envío por la versión."
+          },
+          "latestVersion": {
+            "type": "string",
+            "example": "1.2.0"
+          },
+          "updateUrls": {
+            "$ref": "#/components/schemas/MobileUpdateUrlsDto"
+          },
+          "maxOfflineDays": {
+            "type": "number",
+            "example": 7,
+            "description": "Días sin conectar tras los que la app solo consulta y envía (≤ duración de la sesión móvil)"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/MobilePhotoConfigDto"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/MobileSyncConfigDto"
+          },
+          "clockSkewWarningMinutes": {
+            "type": "number",
+            "example": 5,
+            "description": "Desfase del reloj del teléfono a partir del cual la app avisa"
+          }
+        },
+        "required": [
+          "minSupportedVersion",
+          "latestVersion",
+          "updateUrls",
+          "maxOfflineDays",
+          "photo",
+          "sync",
+          "clockSkewWarningMinutes"
+        ]
+      },
+      "MobilePhotoConfigDto": {
+        "type": "object",
+        "properties": {
+          "maxEdgePx": {
+            "type": "number",
+            "example": 1600,
+            "description": "Lado mayor de la foto (px)"
+          },
+          "jpegQuality": {
+            "type": "number",
+            "example": 80,
+            "description": "Calidad JPEG (50–95)"
+          },
+          "wifiOnlyDefault": {
+            "type": "boolean",
+            "example": true,
+            "description": "Por defecto, las fotos se suben solo con wifi"
+          }
+        },
+        "required": [
+          "maxEdgePx",
+          "jpegQuality",
+          "wifiOnlyDefault"
+        ]
+      },
+      "MobileSyncConfigDto": {
+        "type": "object",
+        "properties": {
+          "harvestWindowDays": {
+            "type": "number",
+            "example": 60,
+            "description": "Pesajes de la descarga por fecha de ingreso (días)"
+          },
+          "readingsWindowDays": {
+            "type": "number",
+            "example": 14,
+            "description": "Lecturas y tratamientos de la descarga inicial (días)"
+          },
+          "staleDataWarningHours": {
+            "type": "number",
+            "example": 24,
+            "description": "Horas sin descargar tras las que la app avisa de datos viejos"
+          }
+        },
+        "required": [
+          "harvestWindowDays",
+          "readingsWindowDays",
+          "staleDataWarningHours"
+        ]
+      },
+      "MobileUpdateUrlsDto": {
+        "type": "object",
+        "properties": {
+          "android": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://play.google.com/store/apps/details?id=com.drinksonchain.mobile"
+          },
+          "ios": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "android",
+          "ios"
+        ]
       },
       "NotificationPrefsDto": {
         "type": "object",
