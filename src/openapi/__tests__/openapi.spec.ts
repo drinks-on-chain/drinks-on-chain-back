@@ -344,6 +344,7 @@ describe('Contrato OpenAPI (OPS-12)', () => {
       'POST /v1/production-batches/distillation',
       'POST /v1/production-batches/{id}/close',
       'POST /v1/production-batches/{id}/discard',
+      'POST /v1/sync/push',
       'POST /v1/team/devices/{id}/revoke',
       'POST /v1/terroirs',
       'POST /v1/terroirs/{id}/corrections',

@@ -38,6 +38,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 
 @ApiTags('Terroirs y Parcelas')
 @ApiBearerAuth()
@@ -51,7 +52,7 @@ export class TerroirsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'AGRONOMIST')
+  @Roles(...CAPTURE_ROLES.terroirCreate)
   @ApiOperation({
     summary: 'Registrar una nueva parcela de cultivo',
     description:

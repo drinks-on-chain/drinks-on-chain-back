@@ -10,12 +10,17 @@ export const DEFAULT_SYNC_HARVEST_WINDOW_DAYS = 60;
 export const DEFAULT_SYNC_READINGS_WINDOW_DAYS = 14;
 export const DEFAULT_SYNC_PAGE_LIMIT = 200;
 export const MAX_SYNC_PAGE_LIMIT = 500;
+/** Presupuesto de tiempo de un envío en lote (B-11): 10 s. */
+export const DEFAULT_SYNC_PUSH_BUDGET_MS = 10_000;
+export const MIN_SYNC_PUSH_BUDGET_MS = 1_000;
 
 export interface SyncSettings {
   cursorSecret: string;
   overlapSeconds: number;
   harvestWindowDays: number;
   readingsWindowDays: number;
+  /** Tras este tiempo, las operaciones del lote que no empezaron salen `NOT_PROCESSED`. */
+  pushBudgetMs: number;
 }
 
 export const SYNC_SETTINGS = Symbol('SYNC_SETTINGS');
@@ -54,6 +59,11 @@ export function syncSettingsFromConfig(config: ConfigService): SyncSettings {
       config.get('SYNC_READINGS_WINDOW_DAYS'),
       1,
       DEFAULT_SYNC_READINGS_WINDOW_DAYS,
+    ),
+    pushBudgetMs: intAtLeast(
+      config.get('SYNC_PUSH_BUDGET_MS'),
+      MIN_SYNC_PUSH_BUDGET_MS,
+      DEFAULT_SYNC_PUSH_BUDGET_MS,
     ),
   };
 }

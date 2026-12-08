@@ -1,6 +1,15 @@
-import { Controller, Get, HttpStatus, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiExtraModels,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -18,15 +27,54 @@ import {
 import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { SyncPullQueryDto, SyncPullResponseDto } from './dto/sync-pull.dto';
 import { SyncPullService } from './sync-pull.service';
+import {
+  SYNC_PUSH_BODY_DTOS,
+  SYNC_PUSH_MAX_OPERATIONS,
+  SyncPushDto,
+  SyncPushResponseDto,
+} from './dto/sync-push.dto';
+import { SyncPushService } from './sync-push.service';
+import { Idempotent } from '@shared/idempotency/idempotent.decorator';
+import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
+import type { MembershipRole } from '@modules/organizations/organization.constants';
 
-/** Descarga incremental de la app móvil (B-02). */
+/** Quien puede hacer al menos una de las altas del envío en lote. */
+const PUSH_ROLES = [
+  ...new Set(Object.values(CAPTURE_ROLES).flat()),
+] as MembershipRole[];
+
+/** Descarga incremental (B-02) y envío en lote (B-11) de la app móvil. */
 @ApiTags('Sync')
+@ApiExtraModels(...Object.values(SYNC_PUSH_BODY_DTOS))
 @ApiBearerAuth()
 @OrgType('WINERY')
 @RequireActiveOrg()
 @Controller('sync')
 export class SyncController {
-  constructor(private readonly pull: SyncPullService) {}
+  constructor(
+    private readonly pull: SyncPullService,
+    private readonly pusher: SyncPushService,
+  ) {}
+
+  @Post('push')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @Roles(...PUSH_ROLES)
+  @ApiOperation({
+    summary: 'Envío en lote de altas',
+    description: `Hasta ${SYNC_PUSH_MAX_OPERATIONS} operaciones (cuerpo de 256 kB como máximo) con un resultado por operación. Cada una se valida, autoriza y ejecuta exactamente como su endpoint individual (mismo cuerpo, mismos roles, mismos errores), en orden y en su propia transacción: un fallo no deshace las anteriores. \`clientRecordId\` obligatorio por operación (idempotencia permanente, B-01); \`Idempotency-Key\` protege el lote entero 24 h. Con \`dependsOn\` hacia una operación del lote que no salió \`ACCEPTED\` → \`SKIPPED_DEPENDENCY\`. Pasado el presupuesto de tiempo (\`SYNC_PUSH_BUDGET_MS\`, 10 s) las que no empezaron salen \`NOT_PROCESSED\`. Responde 200 siempre que la petición en sí sea válida.`,
+  })
+  @ApiOkResponse({ type: SyncPushResponseDto })
+  @ApiErrorCodes(HttpStatus.UNPROCESSABLE_ENTITY, [
+    'VALIDATION_ERROR (más de 25 operaciones, cuerpo de más de 256 kB o forma inválida)',
+  ])
+  push(
+    @CurrentUser() user: AuthenticatedUser,
+    @TenantId() wineryId: string | undefined,
+    @Body() dto: SyncPushDto,
+  ): Promise<SyncPushResponseDto> {
+    return this.pusher.push(wineryId ?? '', user, dto);
+  }
 
   @Get('pull')
   @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')

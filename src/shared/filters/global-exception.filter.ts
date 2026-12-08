@@ -29,10 +29,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
     const correlationId = CorrelationIdMiddleware.getCorrelationId() || 'N/A';
 
-    const errorResponse = this.buildErrorResponse(
-      exception,
-      request?.url ?? '',
-    );
+    const errorResponse = buildApiErrorResponse(exception, request?.url ?? '');
 
     // Logging del error sanitizado
     if (errorResponse.statusCode >= 500) {
@@ -68,77 +65,82 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     response.status(errorResponse.statusCode).json(errorResponse);
   }
+}
 
-  private buildErrorResponse(
-    exception: unknown,
-    path: string,
-  ): ApiErrorResponse {
-    const timestamp = new Date().toISOString();
-    const build = (
-      statusCode: number,
-      code: string,
-      message: string,
-      details: ErrorDetail[] | null,
-    ): ApiErrorResponse => ({
-      success: false,
-      statusCode,
-      timestamp,
-      path,
-      error: { code, message, details },
-    });
+/**
+ * Cuerpo de error del API para una excepción (contrato O0 §1). Lo usan el
+ * filtro global y el envío en lote de la app móvil (B-11), para que el error
+ * de una operación sea idéntico al de su endpoint individual.
+ */
+export function buildApiErrorResponse(
+  exception: unknown,
+  path: string,
+): ApiErrorResponse {
+  const timestamp = new Date().toISOString();
+  const build = (
+    statusCode: number,
+    code: string,
+    message: string,
+    details: ErrorDetail[] | null,
+  ): ApiErrorResponse => ({
+    success: false,
+    statusCode,
+    timestamp,
+    path,
+    error: { code, message, details },
+  });
 
-    // 1. Excepción de la aplicación (dominio, validación)
-    if (exception instanceof AppException) {
-      return build(
-        exception.statusCode,
-        exception.errorCode,
-        exception.message,
-        normalizeErrorDetails(exception.details),
-      );
-    }
+  // 1. Excepción de la aplicación (dominio, validación)
+  if (exception instanceof AppException) {
+    return build(
+      exception.statusCode,
+      exception.errorCode,
+      exception.message,
+      normalizeErrorDetails(exception.details),
+    );
+  }
 
-    // 2. Excepción nativa de NestJS (NotFoundException, ThrottlerException…)
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
+  // 2. Excepción nativa de NestJS (NotFoundException, ThrottlerException…)
+  if (exception instanceof HttpException) {
+    const status = exception.getStatus();
+    const exceptionResponse = exception.getResponse();
 
-      if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
-        const respObj = exceptionResponse as Record<string, unknown>;
+    if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
+      const respObj = exceptionResponse as Record<string, unknown>;
 
-        // Lista de mensajes sueltos (p. ej. un ValidationPipe local sin la
-        // fábrica común): es un error de validación sin campo identificable.
-        if (Array.isArray(respObj.message)) {
-          return build(
-            HttpStatus.UNPROCESSABLE_ENTITY,
-            ErrorCode.VALIDATION_ERROR,
-            'Validation failed',
-            normalizeErrorDetails(respObj.message),
-          );
-        }
-
+      // Lista de mensajes sueltos (p. ej. un ValidationPipe local sin la
+      // fábrica común): es un error de validación sin campo identificable.
+      if (Array.isArray(respObj.message)) {
         return build(
-          status,
-          typeof respObj.code === 'string'
-            ? respObj.code
-            : errorCodeForStatus(status),
-          typeof respObj.message === 'string'
-            ? respObj.message
-            : exception.message || 'HTTP Exception',
-          normalizeErrorDetails(respObj.details),
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          ErrorCode.VALIDATION_ERROR,
+          'Validation failed',
+          normalizeErrorDetails(respObj.message),
         );
       }
 
-      return build(status, errorCodeForStatus(status), exception.message, null);
+      return build(
+        status,
+        typeof respObj.code === 'string'
+          ? respObj.code
+          : errorCodeForStatus(status),
+        typeof respObj.message === 'string'
+          ? respObj.message
+          : exception.message || 'HTTP Exception',
+        normalizeErrorDetails(respObj.details),
+      );
     }
 
-    // 3. Error no controlado (500 Internal Server Error)
-    return build(
-      HttpStatus.INTERNAL_SERVER_ERROR,
-      ErrorCode.INTERNAL_ERROR,
-      'An unexpected internal server error occurred',
-      null,
-    );
+    return build(status, errorCodeForStatus(status), exception.message, null);
   }
+
+  // 3. Error no controlado (500 Internal Server Error)
+  return build(
+    HttpStatus.INTERNAL_SERVER_ERROR,
+    ErrorCode.INTERNAL_ERROR,
+    'An unexpected internal server error occurred',
+    null,
+  );
 }
 
 /**

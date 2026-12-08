@@ -2,6 +2,14 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: envío en lote (B-11)
+
+### Añadido
+
+- `POST /v1/sync/push`: hasta 25 altas (parcela, pesaje, madurez, dictamen, lectura, tratamiento, correcciones de lote y de parcela, adjunto de registro) en una petición, con un resultado por operación (`ACCEPTED`, `REJECTED`, `SKIPPED_DEPENDENCY`, `RETRYABLE`, `NOT_PROCESSED`). Cada operación usa el mismo cuerpo, los mismos roles, la misma validación y los mismos errores que su endpoint individual, en orden y en su propia transacción. `clientRecordId` obligatorio por operación (B-01); `dependsOn` para omitir las que dependen de una rechazada; presupuesto de tiempo por lote (`SYNC_PUSH_BUDGET_MS`, 10 s). Límite `sync` de B-09 y cuerpo de 256 kB solo en esta ruta (el límite global no cambia).
+- `CAPTURE_ROLES` (`lots/domain/capture-roles.ts`): una sola lista de roles por alta para los controladores individuales y el push.
+- `buildApiErrorResponse` (`shared/filters/global-exception.filter.ts`): la construcción del cuerpo de error del filtro global, ahora exportada; las respuestas de error no cambian.
+
 ## Sin publicar · App móvil: configuración remota y versión mínima (B-10)
 
 ### Añadido

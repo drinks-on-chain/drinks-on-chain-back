@@ -46,6 +46,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 
 const READERS = [
   'OWNER',
@@ -67,7 +68,7 @@ export class HarvestBatchesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'AGRONOMIST', 'ENOLOGIST', 'OPERATOR')
+  @Roles(...CAPTURE_ROLES.harvestBatchCreate)
   @ApiOperation({
     summary: 'Registrar ingreso y pesaje de uva en vendimia',
     description:
@@ -148,7 +149,7 @@ export class HarvestBatchesController {
   @Post(':id/phyto-decisions')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'AGRONOMIST', 'ENOLOGIST')
+  @Roles(...CAPTURE_ROLES.phytoDecisionCreate)
   @ApiOperation({
     summary: 'Registrar un dictamen fitosanitario',
     description:
@@ -201,7 +202,7 @@ export class HarvestBatchesController {
   @Post(':id/maturity-analyses')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST')
+  @Roles(...CAPTURE_ROLES.maturityAnalysisCreate)
   @ApiOperation({
     summary: 'Registrar un análisis de madurez',
     description:

@@ -4,13 +4,24 @@ import { PrismaModule } from '@shared/prisma/prisma.module';
 import { HarvestBatchesModule } from '@modules/harvest-batches/harvest-batches.module';
 import { LotViewsModule } from '@modules/lots/views/lot-views.module';
 import { TerroirsModule } from '@modules/terroirs/terroirs.module';
+import { TraceabilityModule } from '@modules/traceability/traceability.module';
+import { SyncPushService } from './sync-push.service';
 import { SyncController } from './sync.controller';
 import { SyncPullService } from './sync-pull.service';
 import { SYNC_SETTINGS, syncSettingsFromConfig } from './sync.config';
 
-/** Descarga incremental de la app móvil (B-02): `GET /v1/sync/pull`. */
+/**
+ * Sincronización de la app móvil: descarga incremental (`GET /v1/sync/pull`,
+ * B-02) y envío en lote (`POST /v1/sync/push`, B-11).
+ */
 @Module({
-  imports: [PrismaModule, TerroirsModule, HarvestBatchesModule, LotViewsModule],
+  imports: [
+    PrismaModule,
+    TerroirsModule,
+    HarvestBatchesModule,
+    LotViewsModule,
+    TraceabilityModule,
+  ],
   controllers: [SyncController],
   providers: [
     {
@@ -19,6 +30,7 @@ import { SYNC_SETTINGS, syncSettingsFromConfig } from './sync.config';
       useFactory: syncSettingsFromConfig,
     },
     SyncPullService,
+    SyncPushService,
   ],
 })
 export class SyncModule {}

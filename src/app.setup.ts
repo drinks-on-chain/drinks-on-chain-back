@@ -12,6 +12,7 @@ import {
   compressionEnabled,
   createCompressionMiddleware,
 } from './shared/middleware/http-compression';
+import { registerSyncPushBodyParser } from './modules/sync/push-body';
 
 /**
  * Configuración común de la aplicación HTTP: `trust proxy`, IP firmada por el
@@ -42,6 +43,8 @@ export function configureApp(app: INestApplication): INestApplication {
   if (compressionEnabled(process.env.HTTP_COMPRESSION_ENABLED)) {
     app.use(createCompressionMiddleware());
   }
+  // Límite de cuerpo propio del envío en lote de la app (256 kB, B-11)
+  registerSyncPushBodyParser(app);
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: '1',

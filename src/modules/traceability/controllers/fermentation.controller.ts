@@ -44,6 +44,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 
 @ApiTags('Vinificación y Fermentación')
 @ApiBearerAuth()
@@ -131,7 +132,7 @@ export class FermentationController {
   @Post(':id/logs')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR')
+  @Roles(...CAPTURE_ROLES.fermentationLogCreate)
   @ApiOperation({
     summary: 'Registrar lectura de control de fermentación (append-only)',
     description:
@@ -161,7 +162,7 @@ export class FermentationController {
   @Post(':id/treatments')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...CAPTURE_ROLES.enologicalTreatmentCreate)
   @ApiOperation({
     summary: 'Registrar tratamiento enológico autorizado',
     description:

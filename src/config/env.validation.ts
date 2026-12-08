@@ -150,6 +150,8 @@ export const envValidationSchema = Joi.object({
   SYNC_OVERLAP_SECONDS: Joi.number().integer().min(60).optional(),
   SYNC_HARVEST_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
   SYNC_READINGS_WINDOW_DAYS: Joi.number().integer().min(1).optional(),
+  // Envío en lote (B-11): presupuesto de tiempo por petición (ms)
+  SYNC_PUSH_BUDGET_MS: Joi.number().integer().min(1000).optional(),
   // Configuración de la app móvil (B-10, GET /v1/mobile/config). Versiones
   // MAYOR.MENOR.PARCHE; la última no menor que la mínima y los días sin
   // conexión no más que la sesión móvil (assertMobileEnvCoherent)

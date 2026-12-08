@@ -16246,6 +16246,65 @@
         ]
       }
     },
+    "/v1/sync/push": {
+      "post": {
+        "description": "Hasta 25 operaciones (cuerpo de 256 kB como máximo) con un resultado por operación. Cada una se valida, autoriza y ejecuta exactamente como su endpoint individual (mismo cuerpo, mismos roles, mismos errores), en orden y en su propia transacción: un fallo no deshace las anteriores. `clientRecordId` obligatorio por operación (idempotencia permanente, B-01); `Idempotency-Key` protege el lote entero 24 h. Con `dependsOn` hacia una operación del lote que no salió `ACCEPTED` → `SKIPPED_DEPENDENCY`. Pasado el presupuesto de tiempo (`SYNC_PUSH_BUDGET_MS`, 10 s) las que no empezaron salen `NOT_PROCESSED`. Responde 200 siempre que la petición en sí sea válida.",
+        "operationId": "SyncController_push_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPushDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncPushResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR (más de 25 operaciones, cuerpo de más de 256 kB o forma inválida)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Envío en lote de altas",
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
     "/v1/team/devices": {
       "get": {
         "description": "Dispositivos de los miembros activos que han usado la app con esta bodega: último contacto, versión, pendientes de ESTA bodega y revocación vigente que le afecta.",
@@ -32947,6 +33006,195 @@
           "changes",
           "catalogs",
           "alerts"
+        ]
+      },
+      "SyncPushDto": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncPushOperationDto"
+            }
+          }
+        },
+        "required": [
+          "operations"
+        ]
+      },
+      "SyncPushOperationDto": {
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id del cliente de la operación (B-01): igual al `body.clientRecordId` (si el cuerpo no lo trae, se copia)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "terroir.create",
+              "harvestBatch.create",
+              "maturityAnalysis.create",
+              "phytoDecision.create",
+              "fermentationLog.create",
+              "enologicalTreatment.create",
+              "lotCorrection.create",
+              "terroirCorrection.create",
+              "attachment.create"
+            ],
+            "description": "Cada tipo usa el cuerpo y las reglas de su endpoint individual: `terroir.create` (`POST /v1/terroirs`), `harvestBatch.create` (`POST /v1/harvest-batches`), `maturityAnalysis.create` y `phytoDecision.create` (padre `HARVEST_BATCH`), `fermentationLog.create` y `enologicalTreatment.create` (padre `FERMENTATION_TANK`), `lotCorrection.create` (padre `LOT`), `terroirCorrection.create` (padre `TERROIR`) y `attachment.create` (`POST /v1/attachments`, el destino va en el cuerpo)."
+          },
+          "parent": {
+            "description": "Obligatorio en los tipos con padre (ver `type`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncPushParentDto"
+              }
+            ]
+          },
+          "dependsOn": {
+            "maxItems": 10,
+            "description": "`clientRecordId` de operaciones de las que depende. Si una de este lote no salió `ACCEPTED`, esta sale `SKIPPED_DEPENDENCY`",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "body": {
+            "description": "El cuerpo del endpoint individual del tipo, sin cambios (se valida igual que allí)",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreateTerroirDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateHarvestBatchDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateMaturityAnalysisDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreatePhytoDecisionDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateFermentationLogDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateEnologicalTreatmentDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateLotCorrectionDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateTerroirCorrectionDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateRecordAttachmentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "clientRecordId",
+          "type",
+          "body"
+        ]
+      },
+      "SyncPushParentDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "HARVEST_BATCH",
+              "FERMENTATION_TANK",
+              "LOT",
+              "TERROIR"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id del servidor o `clientRecordId` del padre"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "SyncPushResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "description": "Un resultado por operación, en el mismo orden",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncPushResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "SyncPushResultDto": {
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "SKIPPED_DEPENDENCY",
+              "RETRYABLE",
+              "NOT_PROCESSED"
+            ],
+            "description": "`ACCEPTED` creado o ya existía (B-01) · `REJECTED` 4xx de validación, permiso o regla · `SKIPPED_DEPENDENCY` su `dependsOn` no se aceptó en este lote · `RETRYABLE` error transitorio · `NOT_PROCESSED` se agotó el tiempo del lote"
+          },
+          "httpStatus": {
+            "type": "number",
+            "nullable": true,
+            "example": 201,
+            "description": "El estado que habría dado el endpoint individual"
+          },
+          "resource": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "Con `ACCEPTED`: el recurso, igual que en la respuesta del endpoint individual"
+          },
+          "error": {
+            "nullable": true,
+            "description": "Con `REJECTED`: el mismo error que el endpoint individual (código, mensaje y detalles)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBodyDto"
+              }
+            ]
+          },
+          "dependsOn": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Con `SKIPPED_DEPENDENCY`: la operación de la que dependía"
+          }
+        },
+        "required": [
+          "clientRecordId",
+          "status",
+          "httpStatus",
+          "resource",
+          "error",
+          "dependsOn"
         ]
       },
       "TankInputDto": {

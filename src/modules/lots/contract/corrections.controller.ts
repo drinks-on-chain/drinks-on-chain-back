@@ -45,6 +45,7 @@ import {
   CreateLotCorrectionDto,
   CreateTerroirCorrectionDto,
 } from './dto/corrections.dto';
+import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 
 /** Correcciones compensatorias de los registros del lote (contrato O2 §9). */
 @ApiTags('Lotes (Ola 2)')
@@ -60,7 +61,7 @@ export class CorrectionsController {
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
   // S-17: además, el servidor exige el rol que puede crear el registro corregido
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR')
+  @Roles(...CAPTURE_ROLES.lotCorrectionCreate)
   @ApiOperation({
     summary: 'Registrar una corrección compensatoria',
     description:
@@ -142,7 +143,7 @@ export class TerroirCorrectionsController {
   @Post(':id/corrections')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'AGRONOMIST')
+  @Roles(...CAPTURE_ROLES.terroirCorrectionCreate)
   @ApiOperation({
     summary: 'Corregir una parcela usada',
     description:
