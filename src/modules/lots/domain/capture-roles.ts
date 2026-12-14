@@ -15,6 +15,8 @@ export const CAPTURE_ROLES = {
   lotCorrectionCreate: ['OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR'],
   terroirCorrectionCreate: ['OWNER', 'AGRONOMIST'],
   recordAttachmentCreate: ['OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR'],
+  /** Muestreo de madurez por parcela (B-15): los de `harvest.maturity`. */
+  maturitySampleCreate: ['OWNER', 'ENOLOGIST', 'AGRONOMIST'],
 } as const satisfies Record<string, readonly MembershipRole[]>;
 
 export type CaptureAction = keyof typeof CAPTURE_ROLES;

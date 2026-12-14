@@ -80,6 +80,11 @@ describe('Traceability Strategies & Factory', () => {
       createdAt: new Date(),
       clientRecordId: null,
       clientPayloadHash: null,
+      capturedAt: null,
+      capturedOffline: null,
+      deviceId: null,
+      clockOffsetMs: null,
+      occurredTz: null,
       updatedAt: new Date(),
     };
 
@@ -107,6 +112,11 @@ describe('Traceability Strategies & Factory', () => {
       createdByMembershipId: null,
       clientRecordId: null,
       clientPayloadHash: null,
+      capturedAt: null,
+      capturedOffline: null,
+      deviceId: null,
+      clockOffsetMs: null,
+      occurredTz: null,
       updatedAt: new Date(),
       intakeAt: null,
     };

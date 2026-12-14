@@ -8,6 +8,7 @@ import { LotViewsModule } from '../views/lot-views.module';
 import { BottleCodesController } from './bottle-codes.controller';
 import {
   CorrectionsController,
+  MaturitySampleCorrectionsController,
   TerroirCorrectionsController,
 } from './corrections.controller';
 import { DossierController } from './dossier.controller';
@@ -45,6 +46,7 @@ import { TankTransitionsController } from './tank-transitions.controller';
     LotLabAnalysesController,
     CorrectionsController,
     TerroirCorrectionsController,
+    MaturitySampleCorrectionsController,
     DossierController,
     TankTransitionsController,
     WineAgingActionsController,

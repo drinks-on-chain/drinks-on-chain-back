@@ -2,6 +2,23 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: procedencia de la captura y muestreo de madurez por parcela (B-14, B-15)
+
+### Añadido
+
+- **B-14 · Procedencia de la captura.** Bloque opcional `provenance` (`capturedAt` con zona, `capturedOffline`, `clockOffsetMs` ±7 días, `occurredTz` IANA) en las altas de parcela, pesaje, madurez, dictamen, lectura, tratamiento, correcciones (de lote y de parcela), adjunto de registro y muestreo de madurez, también por `POST /v1/sync/push`. El dispositivo sale siempre de `X-Device-Id` (B-05), nunca del cuerpo (un `deviceId` en el cuerpo → 422); en una sesión web se guarda sin dispositivo. `capturedAt` futura (5 min de tolerancia) o anterior en más de 5 min a la fecha del hecho → 422 `VALIDATION_ERROR` en `provenance.capturedAt`. Un desfase de más de 5 min se acepta y marca `clockSkewSuspect: true` en la bitácora del alta. Las respuestas internas (y la descarga de la app) llevan `provenance` (o `null`); `/v1/public/*` no. Ni el expediente canónico ni su huella cambian.
+- **B-15 · Muestreo de madurez por parcela.** `POST /v1/terroirs/{id}/maturity-samples` (OWNER, ENOLOGIST, AGRONOMIST; `@Idempotent`, `clientRecordId`, `:id` admite el `clientRecordId` de la parcela) y `GET /v1/terroirs/{id}/maturity-samples?harvestYear=` (todos los roles de bodega; historial paginado por fecha de medición, sin los anulados). Mismos rangos que la madurez del pesaje, pero pH y acidez opcionales; peso de 100 bayas opcional. `harvestYear` debe ser el año de la medición en La Paz (422 en `harvestYear`), fecha no futura (`TRC_DATE_IN_FUTURE`), parcela de otra bodega → 404, inactiva → 409 `CONFLICT`. Corrección y anulación por `POST /v1/maturity-samples/{id}/corrections` (corrección con `lotId: null` y `target.type: MATURITY_SAMPLE`). Entra en `POST /v1/sync/push` (`maturitySample.create`, padre `TERROIR`) y en `GET /v1/sync/pull` (`changes.maturitySamples`, los anulados incluidos; en la descarga inicial, los medidos en los últimos `SYNC_HARVEST_WINDOW_DAYS`). No entra en el lote, el expediente ni el pasaporte. Bitácora con la acción existente `MATURITY_ANALYZED` (recurso `maturity_sample`).
+- `MATURITY_RANGES` (`lots/domain/maturity.ts`): rangos de madurez únicos para los DTO del pesaje, sus correcciones y el muestreo (antes copiados).
+
+### Migraciones
+
+- `20261208120000_movil_b14_procedencia`: columnas de procedencia (nullable, sin relleno) en `terroirs`, `harvest_batches`, `maturity_analyses`, `phyto_decisions`, `fermentation_logs`, `enological_treatments`, `trace_corrections` y `lot_attachments`.
+- `20261214100000_movil_b15_muestreo_madurez`: tabla `maturity_samples` (con `client_record_id`, `updated_at` por trigger y procedencia).
+
+### Despliegue
+
+- Sin variables de entorno ni códigos de error nuevos. El ERP no necesita cambios para desplegar: no envía `provenance` y los valores nuevos (`MATURITY_SAMPLE`) solo salen por las rutas nuevas y la descarga de la app.
+
 ## Sin publicar · App móvil: guardia del cierre del expediente y subida reanudable (B-12, B-13)
 
 ### Añadido

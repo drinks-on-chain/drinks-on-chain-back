@@ -24,6 +24,7 @@ import {
   CreateTerroirCorrectionDto,
 } from '@modules/lots/contract/dto/corrections.dto';
 import { CreateRecordAttachmentDto } from '@modules/lots/contract/dto/record-attachments.dto';
+import { CreateMaturitySampleDto } from '@modules/maturity-samples/dto/maturity-sample.dto';
 import { CreateTerroirDto } from '@modules/terroirs/dto/create-terroir.dto';
 import { CreateEnologicalTreatmentDto } from '@modules/traceability/dto/create-enological-treatment.dto';
 import { CreateFermentationLogDto } from '@modules/traceability/dto/create-fermentation-log.dto';
@@ -46,6 +47,7 @@ export const SYNC_PUSH_BODY_DTOS = {
   'lotCorrection.create': CreateLotCorrectionDto,
   'terroirCorrection.create': CreateTerroirCorrectionDto,
   'attachment.create': CreateRecordAttachmentDto,
+  'maturitySample.create': CreateMaturitySampleDto,
 } as const;
 export type SyncPushType = keyof typeof SYNC_PUSH_BODY_DTOS;
 export const SYNC_PUSH_TYPES = Object.keys(
@@ -70,7 +72,7 @@ export const SYNC_PUSH_STATUSES = [
 export type SyncPushStatus = (typeof SYNC_PUSH_STATUSES)[number];
 
 const TYPES_HELP =
-  'Cada tipo usa el cuerpo y las reglas de su endpoint individual: `terroir.create` (`POST /v1/terroirs`), `harvestBatch.create` (`POST /v1/harvest-batches`), `maturityAnalysis.create` y `phytoDecision.create` (padre `HARVEST_BATCH`), `fermentationLog.create` y `enologicalTreatment.create` (padre `FERMENTATION_TANK`), `lotCorrection.create` (padre `LOT`), `terroirCorrection.create` (padre `TERROIR`) y `attachment.create` (`POST /v1/attachments`, el destino va en el cuerpo).';
+  'Cada tipo usa el cuerpo y las reglas de su endpoint individual: `terroir.create` (`POST /v1/terroirs`), `harvestBatch.create` (`POST /v1/harvest-batches`), `maturityAnalysis.create` y `phytoDecision.create` (padre `HARVEST_BATCH`), `fermentationLog.create` y `enologicalTreatment.create` (padre `FERMENTATION_TANK`), `lotCorrection.create` (padre `LOT`), `terroirCorrection.create` y `maturitySample.create` (padre `TERROIR`) y `attachment.create` (`POST /v1/attachments`, el destino va en el cuerpo).';
 
 export class SyncPushParentDto {
   @ApiProperty({ enum: SYNC_PUSH_PARENT_TYPES })

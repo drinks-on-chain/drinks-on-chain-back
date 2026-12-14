@@ -25,6 +25,10 @@ import {
   ClientRecordRequest,
   withClientRecord,
 } from '@modules/lots/client-records';
+import {
+  CapturedProvenance,
+  captureProvenance,
+} from '@modules/lots/provenance';
 
 /** Campos con efecto normativo: no se cambian por `PATCH` en una parcela usada (§3.1). */
 const NORMATIVE_FIELDS = [
@@ -83,6 +87,8 @@ export class TerroirsService {
     dto: CreateTerroirDto,
     client?: ClientRecordRequest,
   ): Promise<Terroir & TerroirDoFields> {
+    // Procedencia (B-14): la parcela no tiene fecha del hecho
+    const provenance = captureProvenance(dto.provenance, null);
     return withClientRecord({
       db: this.prisma,
       type: 'TERROIR',
@@ -93,7 +99,8 @@ export class TerroirsService {
       request: client,
       fallbackBody: dto,
       load: (id) => this.findById(wineryId, id),
-      create: (columns) => this.createRecord(wineryId, dto, columns),
+      create: (columns) =>
+        this.createRecord(wineryId, dto, columns, provenance),
     });
   }
 
@@ -101,6 +108,7 @@ export class TerroirsService {
     wineryId: string,
     dto: CreateTerroirDto,
     columns: ClientRecordColumns | null,
+    provenance: CapturedProvenance,
   ): Promise<Terroir & TerroirDoFields> {
     this.logger.log(
       `Registrando parcela "${dto.parcelName}" para la bodega ${wineryId}`,
@@ -143,13 +151,14 @@ export class TerroirsService {
             doType: dto.doType,
             doCertificateUrl: dto.doCertificateUrl,
             ...columns,
+            ...provenance.columns,
           },
         }),
       (created) => ({
         action: AuditAction.TERROIR_CREATED,
         resource: { type: 'terroir', id: created.id },
         organizationId: wineryId,
-        after: created,
+        after: { ...created, ...provenance.audit },
       }),
     );
 

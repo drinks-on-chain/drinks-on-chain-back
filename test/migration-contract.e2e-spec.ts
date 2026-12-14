@@ -346,6 +346,11 @@ describe('Migración contract del cierre H2 (o2_contraer_h2)', () => {
         'terroirs_winery_id_fkey',
         'wine_aging_batches_fermentation_tank_id_fkey',
         'wine_aging_batches_winery_id_fkey',
+        // App móvil (B-14): dispositivo de la captura, también RESTRICT
+        'enological_treatments_device_id_fkey',
+        'fermentation_logs_device_id_fkey',
+        'harvest_batches_device_id_fkey',
+        'terroirs_device_id_fkey',
       ].sort(),
     );
     // 'r' = RESTRICT: ninguna borra (`c`) ni desengancha (`n`)

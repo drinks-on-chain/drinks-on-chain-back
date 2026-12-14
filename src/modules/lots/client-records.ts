@@ -30,7 +30,9 @@ export type ClientRecordType =
   | 'TREATMENT'
   | 'TRACE_CORRECTION'
   // Adjunto de un registro (B-07)
-  | 'ATTACHMENT';
+  | 'ATTACHMENT'
+  // Muestreo de madurez por parcela (B-15)
+  | 'MATURITY_SAMPLE';
 
 /** Referencias a un padre que aceptan el id del servidor o el del cliente. */
 export type RecordRefType =
@@ -49,7 +51,9 @@ export type ClientRecordOp =
   | 'enologicalTreatment.create'
   | 'lotCorrection.create'
   | 'terroirCorrection.create'
-  | 'attachment.create';
+  | 'attachment.create'
+  | 'maturitySample.create'
+  | 'maturitySampleCorrection.create';
 
 /**
  * Lo que el controlador entrega al servicio en un alta que admite
@@ -148,6 +152,8 @@ export async function findClientRecord(
       return db.traceCorrection.findUnique({ where, select: STORED_SELECT });
     case 'ATTACHMENT':
       return db.lotAttachment.findUnique({ where, select: STORED_SELECT });
+    case 'MATURITY_SAMPLE':
+      return db.maturitySample.findUnique({ where, select: STORED_SELECT });
   }
 }
 
@@ -177,6 +183,8 @@ async function existsById(
       return !!(await db.traceCorrection.findFirst({ where, select }));
     case 'ATTACHMENT':
       return !!(await db.lotAttachment.findFirst({ where, select }));
+    case 'MATURITY_SAMPLE':
+      return !!(await db.maturitySample.findFirst({ where, select }));
     case 'FERMENTATION_TANK':
       return !!(await db.fermentationTank.findFirst({ where, select }));
     case 'LOT':

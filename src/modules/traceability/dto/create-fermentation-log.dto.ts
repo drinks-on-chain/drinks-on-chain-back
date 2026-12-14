@@ -8,10 +8,14 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
+import { ProvenanceDto, ProvenanceInput } from '@shared/dto/provenance.dto';
 
 export class CreateFermentationLogDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
 
   @ApiProperty({
     example: 15.5,

@@ -6040,6 +6040,103 @@
         ]
       }
     },
+    "/v1/maturity-samples/{id}/corrections": {
+      "post": {
+        "description": "B-15: `AMEND` de `brixDegrees`, `ph`, `acidityGl`, `berryWeightG`, `measuredAt` (dentro de la misma campaña) y `notes`, o `VOID` (deja de contar en el historial). El original queda en `changes[].before` y en la bitácora. La corrección tiene `lotId: null`. `:id` admite el `clientRecordId` del muestreo.",
+        "operationId": "MaturitySampleCorrectionsController_create_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaturitySampleCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaturitySampleCorrectionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "TRC_PLATFORM_READ_ONLY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (muestreo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (muestreo ya anulado), CLIENT_RECORD_ID_REUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR, TRC_CORRECTION_FIELD_NOT_CORRECTABLE, TRC_DATE_IN_FUTURE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Corregir o anular un muestreo de madurez",
+        "tags": [
+          "Terroirs y Parcelas"
+        ]
+      }
+    },
     "/v1/mobile/config": {
       "get": {
         "description": "Sin sesión y sin datos de ninguna bodega. Versión mínima y última, enlaces de las tiendas, días máximos sin conectar, fotos y ventanas de la descarga. Cacheable 5 min; 60 por minuto por IP.",
@@ -16882,6 +16979,232 @@
         ]
       }
     },
+    "/v1/terroirs/{id}/maturity-samples": {
+      "get": {
+        "description": "B-15: muestreos vigentes (sin los anulados), del más antiguo al más reciente por fecha de medición. Filtro opcional por campaña.",
+        "operationId": "MaturitySamplesController_list_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Resultados por página (1–100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Resultados que se saltan desde el inicio",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "wineryId",
+            "required": false,
+            "in": "query",
+            "description": "Solo personal de plataforma: bodega sobre la que se consulta (sin él, todas)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "harvestYear",
+            "required": false,
+            "in": "query",
+            "description": "Filtrar por campaña",
+            "schema": {
+              "example": 2027,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de muestreos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MaturitySampleResponseDto"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 1,
+                      "description": "Total de resultados con los filtros aplicados"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "example": 20
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "example": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (parcela)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: filtros inválidos o `limit` fuera de 1–100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Historial de muestreos de madurez de la parcela",
+        "tags": [
+          "Terroirs y Parcelas"
+        ]
+      },
+      "post": {
+        "description": "B-15: medición de la uva en la parcela antes de vendimiar, independiente de los pesajes, para ver la curva de maduración. No entra en el lote, ni en el expediente, ni en el pasaporte. Mismos rangos que el análisis de un pesaje (Brix 0–40, pH 2–5, acidez 0–30 g/L), pero **pH y acidez son opcionales** (en el campo a veces solo se mide °Bx). `harvestYear` debe ser el año de `measuredAt` en America/La_Paz. `:id` admite el id de la parcela o su `clientRecordId`; reenviar el mismo `clientRecordId` devuelve el muestreo existente (B-01). Se corrige o anula con `POST /v1/maturity-samples/{id}/corrections`.",
+        "operationId": "MaturitySamplesController_create_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID que identifica la operación. Misma clave y mismo cuerpo en 24 h → la misma respuesta (cabecera `Idempotent-Replayed: true`); otro cuerpo → 409 `IDEMPOTENCY_KEY_REUSED`; mientras la primera sigue en curso → 409 `IDEMPOTENCY_IN_PROGRESS`; no UUID → 422 `IDEMPOTENCY_KEY_INVALID`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaturitySampleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaturitySampleResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "TRC_PLATFORM_READ_ONLY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (parcela)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (parcela dada de baja), CLIENT_RECORD_ID_REUSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR, TRC_DATE_IN_FUTURE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar un muestreo de madurez de la parcela",
+        "tags": [
+          "Terroirs y Parcelas"
+        ]
+      }
+    },
     "/v1/tokenization-requests": {
       "get": {
         "description": "Contrato O3 §5.3. Orden `-submittedAt`.",
@@ -22013,6 +22336,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "lotId": {
             "type": "string",
             "format": "uuid",
@@ -22051,6 +22384,7 @@
         "required": [
           "id",
           "clientRecordId",
+          "provenance",
           "lotId",
           "target",
           "kind",
@@ -22171,6 +22505,14 @@
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
           },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
           "treatmentType": {
             "type": "string",
             "enum": [
@@ -22239,6 +22581,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
           },
           "temperatureCelsius": {
             "type": "number",
@@ -22362,6 +22712,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
           },
           "lotId": {
             "type": "string",
@@ -22558,6 +22916,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
           },
           "target": {
             "$ref": "#/components/schemas/CorrectionTargetDto"
@@ -22785,6 +23151,14 @@
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
           },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
           "brixDegrees": {
             "type": "number",
             "example": 22.4,
@@ -22820,6 +23194,116 @@
           "measuredAt"
         ]
       },
+      "CreateMaturitySampleCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "AMEND",
+              "VOID"
+            ],
+            "description": "`VOID`: el muestreo deja de contar en el historial"
+          },
+          "changes": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "brixDegrees": 21.2
+            },
+            "description": "Campo → valor nuevo; obligatorio en `AMEND`: `brixDegrees`, `ph` (o `null`), `acidityGl` (o `null`), `berryWeightG` (o `null`), `measuredAt` (dentro de la misma campaña) y `notes`. Otro campo → 422 `TRC_CORRECTION_FIELD_NOT_CORRECTABLE`."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "El refractómetro no estaba calibrado"
+          }
+        },
+        "required": [
+          "kind",
+          "reason"
+        ]
+      },
+      "CreateMaturitySampleDto": {
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
+          "harvestYear": {
+            "type": "number",
+            "example": 2027,
+            "minimum": 2000,
+            "maximum": 2100,
+            "description": "Campaña: debe ser el año de `measuredAt` en America/La_Paz (si no → 422 `VALIDATION_ERROR` en `harvestYear`)"
+          },
+          "measuredAt": {
+            "type": "string",
+            "example": "2027-02-10T09:30:00-04:00",
+            "description": "Momento de la medición. No futuro (5 min de tolerancia)."
+          },
+          "brixDegrees": {
+            "type": "number",
+            "example": 19.5,
+            "minimum": 0,
+            "maximum": 40,
+            "description": "°Bx"
+          },
+          "ph": {
+            "type": "number",
+            "example": 3.3,
+            "minimum": 2,
+            "maximum": 5,
+            "description": "Opcional, a diferencia del análisis de un pesaje (donde es obligatorio): en el campo a veces solo se mide °Bx."
+          },
+          "acidityGl": {
+            "type": "number",
+            "example": 7.4,
+            "minimum": 0,
+            "maximum": 30,
+            "description": "Acidez total en g/L de ácido tartárico. Opcional, a diferencia del análisis de un pesaje (donde es obligatorio): en el campo a veces solo se mide °Bx."
+          },
+          "berryWeightG": {
+            "type": "number",
+            "example": 182.5,
+            "maximum": 1000,
+            "description": "Peso de 100 bayas en gramos (mayor que 0)"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "harvestYear",
+          "measuredAt",
+          "brixDegrees"
+        ]
+      },
       "CreatePhytoDecisionDto": {
         "type": "object",
         "properties": {
@@ -22827,6 +23311,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
           },
           "decision": {
             "type": "string",
@@ -22977,6 +23469,14 @@
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
           },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
           "target": {
             "$ref": "#/components/schemas/RecordAttachmentTargetDto"
           },
@@ -23021,6 +23521,14 @@
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
           },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
+          },
           "changes": {
             "type": "object",
             "additionalProperties": true,
@@ -23048,6 +23556,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Id generado por el cliente (UUID v7). Reenviar el mismo id devuelve el registro existente (201 con `Idempotent-Replayed: true`); el mismo id con otro contenido → 409 `CLIENT_RECORD_ID_REUSED`."
+          },
+          "provenance": {
+            "description": "Procedencia de la captura (solo la app móvil, B-14). El dispositivo sale de `X-Device-Id`, nunca del cuerpo.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceDto"
+              }
+            ]
           },
           "parcelName": {
             "type": "string",
@@ -24441,6 +24957,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "fermentationTankId": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
@@ -24504,6 +25030,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "fermentationTankId",
           "treatmentType",
           "additiveName",
@@ -24741,6 +25268,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "fermentationTankId": {
             "type": "string",
             "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
@@ -24787,6 +25324,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "fermentationTankId",
           "temperatureCelsius",
           "recordedAt",
@@ -25030,6 +25568,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP). Siempre en la respuesta propia del registro; puede faltar cuando va anidado en otro recurso.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
           },
           "wineryId": {
             "type": "string",
@@ -28084,6 +28632,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "harvestBatchId": {
             "type": "string",
             "format": "uuid"
@@ -28133,6 +28691,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "harvestBatchId",
           "brixDegrees",
           "ph",
@@ -28177,6 +28736,214 @@
           "brixDegrees",
           "ph",
           "acidityGl"
+        ]
+      },
+      "MaturitySampleCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "`null` solo en correcciones de parcelas"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "AMEND",
+              "VOID"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CorrectionChangeDto"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-10-03T15:00:00.000Z"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/TraceActorDto"
+          },
+          "target": {
+            "$ref": "#/components/schemas/MaturitySampleCorrectionTargetDto"
+          }
+        },
+        "required": [
+          "id",
+          "clientRecordId",
+          "provenance",
+          "lotId",
+          "kind",
+          "changes",
+          "reason",
+          "createdAt",
+          "createdBy",
+          "target"
+        ]
+      },
+      "MaturitySampleCorrectionTargetDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MATURITY_SAMPLE"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ]
+      },
+      "MaturitySampleResponseDto": {
+        "type": "object",
+        "properties": {
+          "correctedFields": {
+            "example": [
+              "grossWeightKg"
+            ],
+            "description": "Campos con el valor corregido (vacío si nunca se corrigió)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "voided": {
+            "type": "boolean",
+            "example": false,
+            "description": "Anulado por una corrección `VOID`: el registro ya no cuenta"
+          },
+          "correctionIds": {
+            "description": "Correcciones del registro, de la más antigua a la más nueva",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Último cambio del registro (hora de la base, B-02)"
+          },
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
+          "terroirId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "harvestYear": {
+            "type": "number",
+            "example": 2027
+          },
+          "measuredAt": {
+            "type": "string",
+            "example": "2027-02-10T13:30:00.000Z"
+          },
+          "brixDegrees": {
+            "type": "number",
+            "example": 19.5
+          },
+          "ph": {
+            "type": "number",
+            "nullable": true,
+            "example": 3.3
+          },
+          "acidityGl": {
+            "type": "number",
+            "nullable": true,
+            "example": 7.4
+          },
+          "berryWeightG": {
+            "type": "number",
+            "nullable": true,
+            "example": 182.5
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "example": "2027-02-10T13:35:00.000Z",
+            "description": "Alta en el servidor"
+          },
+          "recordedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TraceActorDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "updatedAt",
+          "clientRecordId",
+          "provenance",
+          "terroirId",
+          "harvestYear",
+          "measuredAt",
+          "brixDegrees",
+          "ph",
+          "acidityGl",
+          "berryWeightG",
+          "notes",
+          "recordedAt",
+          "recordedBy"
         ]
       },
       "MeResponseDto": {
@@ -29012,6 +29779,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "harvestBatchId": {
             "type": "string",
             "format": "uuid"
@@ -29067,6 +29844,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "harvestBatchId",
           "decision",
           "decidedAt",
@@ -30039,6 +30817,75 @@
           "bottles",
           "litersPerKg",
           "bottlesPerTonne"
+        ]
+      },
+      "ProvenanceDto": {
+        "type": "object",
+        "properties": {
+          "capturedAt": {
+            "type": "string",
+            "example": "2026-11-28T10:03:11-04:00",
+            "description": "Cuándo se guardó en el teléfono (reloj corregido con el desfase), ISO 8601 **con zona**. No futura (5 min de tolerancia) ni anterior en más de 5 min a la fecha del hecho."
+          },
+          "capturedOffline": {
+            "type": "boolean",
+            "example": true,
+            "description": "Se capturó sin conexión"
+          },
+          "clockOffsetMs": {
+            "type": "number",
+            "example": -42000,
+            "minimum": -604800000,
+            "maximum": 604800000,
+            "description": "Desfase del reloj del teléfono respecto al servidor (ms) medido en el último contacto. Más de 5 min: se acepta y se marca en la bitácora."
+          },
+          "occurredTz": {
+            "type": "string",
+            "example": "America/La_Paz",
+            "maxLength": 40,
+            "description": "Zona horaria IANA del teléfono"
+          }
+        },
+        "required": [
+          "capturedAt",
+          "capturedOffline",
+          "occurredTz"
+        ]
+      },
+      "ProvenanceViewDto": {
+        "type": "object",
+        "properties": {
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "capturedOffline": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Dispositivo de la sesión que dio el alta (B-05)"
+          },
+          "clockOffsetMs": {
+            "type": "number",
+            "nullable": true
+          },
+          "occurredTz": {
+            "type": "string",
+            "nullable": true,
+            "example": "America/La_Paz"
+          }
+        },
+        "required": [
+          "capturedAt",
+          "capturedOffline",
+          "deviceId",
+          "clockOffsetMs",
+          "occurredTz"
         ]
       },
       "PublicAgingDto": {
@@ -31694,6 +32541,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "target": {
             "$ref": "#/components/schemas/RecordAttachmentTargetDto"
           },
@@ -31750,6 +32607,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "target",
           "kind",
           "title",
@@ -32678,6 +33536,16 @@
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
           },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
+          },
           "lotId": {
             "type": "string",
             "format": "uuid",
@@ -32742,6 +33610,7 @@
           "id",
           "updatedAt",
           "clientRecordId",
+          "provenance",
           "lotId",
           "target",
           "kind",
@@ -32833,6 +33702,13 @@
             "items": {
               "$ref": "#/components/schemas/SyncAttachmentDto"
             }
+          },
+          "maturitySamples": {
+            "description": "Muestreos de madurez de las parcelas (B-15), los anulados incluidos (`voided`). En la descarga inicial, los medidos en los últimos 60 días (`SYNC_HARVEST_WINDOW_DAYS`)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaturitySampleResponseDto"
+            }
           }
         },
         "required": [
@@ -32844,7 +33720,8 @@
           "fermentationTanks",
           "fermentationLogs",
           "enologicalTreatments",
-          "lotAttachments"
+          "lotAttachments",
+          "maturitySamples"
         ]
       },
       "SyncFermentationAlertDto": {
@@ -33134,9 +34011,10 @@
               "enologicalTreatment.create",
               "lotCorrection.create",
               "terroirCorrection.create",
-              "attachment.create"
+              "attachment.create",
+              "maturitySample.create"
             ],
-            "description": "Cada tipo usa el cuerpo y las reglas de su endpoint individual: `terroir.create` (`POST /v1/terroirs`), `harvestBatch.create` (`POST /v1/harvest-batches`), `maturityAnalysis.create` y `phytoDecision.create` (padre `HARVEST_BATCH`), `fermentationLog.create` y `enologicalTreatment.create` (padre `FERMENTATION_TANK`), `lotCorrection.create` (padre `LOT`), `terroirCorrection.create` (padre `TERROIR`) y `attachment.create` (`POST /v1/attachments`, el destino va en el cuerpo)."
+            "description": "Cada tipo usa el cuerpo y las reglas de su endpoint individual: `terroir.create` (`POST /v1/terroirs`), `harvestBatch.create` (`POST /v1/harvest-batches`), `maturityAnalysis.create` y `phytoDecision.create` (padre `HARVEST_BATCH`), `fermentationLog.create` y `enologicalTreatment.create` (padre `FERMENTATION_TANK`), `lotCorrection.create` (padre `LOT`), `terroirCorrection.create` y `maturitySample.create` (padre `TERROIR`) y `attachment.create` (`POST /v1/attachments`, el destino va en el cuerpo)."
           },
           "parent": {
             "description": "Obligatorio en los tipos con padre (ver `type`)",
@@ -33184,6 +34062,9 @@
               },
               {
                 "$ref": "#/components/schemas/CreateRecordAttachmentDto"
+              },
+              {
+                "$ref": "#/components/schemas/CreateMaturitySampleDto"
               }
             ]
           }
@@ -33475,6 +34356,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "Id generado por el cliente en el alta (`null` si no lo envió). La app lo usa para casar lo descargado con sus filas locales."
+          },
+          "provenance": {
+            "nullable": true,
+            "description": "Procedencia de la captura (B-14): cuándo y desde qué dispositivo se capturó, si fue sin conexión, desfase del reloj y zona. `null` en lo dado de alta sin ella (p. ej. desde el ERP). Siempre en la respuesta propia del registro; puede faltar cuando va anidado en otro recurso.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceViewDto"
+              }
+            ]
           },
           "wineryId": {
             "type": "string",

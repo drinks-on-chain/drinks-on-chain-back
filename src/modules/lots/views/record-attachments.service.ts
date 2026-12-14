@@ -15,6 +15,11 @@ import {
   resolveRecordRef,
   withClientRecord,
 } from '../client-records';
+import {
+  captureProvenance,
+  provenanceByIds,
+  ProvenanceView,
+} from '../provenance';
 import type {
   CreateRecordAttachmentDto,
   RecordAttachmentDto,
@@ -87,6 +92,8 @@ export class RecordAttachmentsService {
     targetId: string,
     columns: ClientRecordColumns | null,
   ): Promise<RecordAttachmentDto> {
+    // Procedencia (B-14): un adjunto no tiene fecha del hecho
+    const provenance = captureProvenance(dto.provenance, null);
     const type = dto.target.type;
     const id = await this.prisma.$transaction(async (tx) => {
       // 1. El registro existe en la bodega (si no, 404)
@@ -141,6 +148,7 @@ export class RecordAttachmentsService {
           createdAt: clock.now,
           createdByMembershipId: membership?.id ?? null,
           ...columns,
+          ...provenance.columns,
         },
       });
       await markUploadLinked(tx, wineryId, dto.key, clock.now);
@@ -156,6 +164,7 @@ export class RecordAttachmentsService {
           key: dto.key,
           sha256: upload.sha256,
           sizeBytes: upload.sizeBytes,
+          ...provenance.audit,
         },
       });
       return row.id;
@@ -195,12 +204,25 @@ export class RecordAttachmentsService {
       }),
       this.prisma.lotAttachment.count({ where }),
     ]);
-    const actors = await resolveTraceActors(
-      this.prisma,
-      rows.map((r) => r.createdByMembershipId),
-    );
+    const [actors, provenance] = await Promise.all([
+      resolveTraceActors(
+        this.prisma,
+        rows.map((r) => r.createdByMembershipId),
+      ),
+      provenanceByIds(
+        this.prisma,
+        'ATTACHMENT',
+        rows.map((r) => r.id),
+      ),
+    ]);
     return toPage(
-      rows.map((r) => toView(r, actorOf(actors, r.createdByMembershipId))),
+      rows.map((r) =>
+        toView(
+          r,
+          actorOf(actors, r.createdByMembershipId),
+          provenance.get(r.id) ?? null,
+        ),
+      ),
       total,
       query,
     );
@@ -210,16 +232,22 @@ export class RecordAttachmentsService {
     const row = await this.prisma.lotAttachment.findUniqueOrThrow({
       where: { id },
     });
-    const actors = await resolveTraceActors(this.prisma, [
-      row.createdByMembershipId,
+    const [actors, provenance] = await Promise.all([
+      resolveTraceActors(this.prisma, [row.createdByMembershipId]),
+      provenanceByIds(this.prisma, 'ATTACHMENT', [row.id]),
     ]);
-    return toView(row, actorOf(actors, row.createdByMembershipId));
+    return toView(
+      row,
+      actorOf(actors, row.createdByMembershipId),
+      provenance.get(row.id) ?? null,
+    );
   }
 }
 
 function toView(
   row: LotAttachment,
   createdBy: TraceActor | null,
+  provenance: ProvenanceView | null,
 ): RecordAttachmentDto {
   return {
     id: row.id,
@@ -237,6 +265,7 @@ function toView(
     sha256: row.sha256,
     createdAt: row.createdAt.toISOString(),
     createdBy,
+    provenance,
   };
 }
 

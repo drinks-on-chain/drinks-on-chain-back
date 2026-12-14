@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaModule } from '@shared/prisma/prisma.module';
 import { HarvestBatchesModule } from '@modules/harvest-batches/harvest-batches.module';
 import { LotViewsModule } from '@modules/lots/views/lot-views.module';
+import { MaturitySamplesModule } from '@modules/maturity-samples/maturity-samples.module';
 import { TerroirsModule } from '@modules/terroirs/terroirs.module';
 import { TraceabilityModule } from '@modules/traceability/traceability.module';
 import { SyncPushService } from './sync-push.service';
@@ -21,6 +22,7 @@ import { SYNC_SETTINGS, syncSettingsFromConfig } from './sync.config';
     HarvestBatchesModule,
     LotViewsModule,
     TraceabilityModule,
+    MaturitySamplesModule,
   ],
   controllers: [SyncController],
   providers: [

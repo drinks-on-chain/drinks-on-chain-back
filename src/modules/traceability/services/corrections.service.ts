@@ -22,8 +22,10 @@ import type {
 import { PrismaService } from '@shared/prisma/prisma.service';
 import {
   CreateLotCorrectionDto,
+  CreateMaturitySampleCorrectionDto,
   CreateTerroirCorrectionDto,
 } from '@modules/lots/contract/dto/corrections.dto';
+import { maturitySampleIssues } from '@modules/lots/domain/maturity';
 import {
   assertDayNotFuture,
   assertInstantNotFuture,
@@ -36,6 +38,7 @@ import {
   LeftoverValue,
   parseCorrectionChanges,
   sameValue,
+  isVoidable,
   toChangeValue,
   VOIDABLE_TARGETS,
 } from '@modules/lots/domain/corrections';
@@ -87,6 +90,11 @@ import {
   resolveRecordRef,
   withClientRecord,
 } from '@modules/lots/client-records';
+import {
+  captureProvenance,
+  provenanceByIds,
+  ProvenanceView,
+} from '@modules/lots/provenance';
 
 type Tx = Prisma.TransactionClient;
 
@@ -119,6 +127,8 @@ export interface CorrectionView {
   reason: string;
   createdAt: string;
   createdBy: TraceActor | null;
+  /** Procedencia de la captura (B-14). */
+  provenance: ProvenanceView | null;
 }
 
 /** Lo que devuelve cada registro al aplicarle una corrección. */
@@ -212,6 +222,8 @@ export class CorrectionsService {
     dto: CreateLotCorrectionDto,
     columns: ClientRecordColumns | null,
   ): Promise<CorrectionView> {
+    // Procedencia (B-14): una corrección no tiene fecha del hecho
+    const provenance = captureProvenance(dto.provenance, null);
     const type = dto.target.type;
     if (type === 'TERROIR') {
       throw ValidationException.forField(
@@ -274,6 +286,7 @@ export class CorrectionsService {
           createdAt: clock.now,
           createdByMembershipId: membership?.id ?? null,
           ...columns,
+          ...provenance.columns,
         },
       });
       const issues = await reevaluateLotIssues(tx, lot.id, {
@@ -320,6 +333,7 @@ export class CorrectionsService {
           openedIssueIds: issues.openedIssueIds,
           resolvedIssueIds: issues.resolvedIssueIds,
           ...(applied.effects && { effects: applied.effects }),
+          ...provenance.audit,
         },
         reason,
       });
@@ -370,6 +384,7 @@ export class CorrectionsService {
     dto: CreateTerroirCorrectionDto,
     columns: ClientRecordColumns | null,
   ): Promise<CorrectionView> {
+    const provenance = captureProvenance(dto.provenance, null);
     const values = parseBody('TERROIR', 'AMEND', dto.changes);
     const reason = dto.reason.trim();
     const id = await this.prisma.$transaction(async (tx) => {
@@ -448,6 +463,7 @@ export class CorrectionsService {
           createdAt: clock.now,
           createdByMembershipId: membership?.id ?? null,
           ...columns,
+          ...provenance.columns,
         },
       });
 
@@ -511,6 +527,162 @@ export class CorrectionsService {
           kind: 'AMEND',
           isDoEligible: computed.isDoEligible,
           reevaluatedLots: reevaluated,
+          ...provenance.audit,
+        },
+        reason,
+      });
+      return correction.id;
+    }, AUDIT_TX_OPTIONS);
+    return this.findView(id);
+  }
+
+  /**
+   * Corrección de un muestreo de madurez por parcela (B-15): `AMEND` de sus
+   * valores o `VOID` (deja de contar en el historial). Sin lote: la
+   * corrección tiene `lotId: null` y no toca ninguna regla del lote. `ref`
+   * admite el `clientRecordId` del muestreo (B-01).
+   */
+  async createForMaturitySample(
+    wineryId: string,
+    user: { id: string; role: string | null },
+    ref: string,
+    dto: CreateMaturitySampleCorrectionDto,
+    client?: ClientRecordRequest,
+  ): Promise<CorrectionView> {
+    const sampleId = await resolveRecordRef(
+      this.prisma,
+      'MATURITY_SAMPLE',
+      wineryId,
+      ref,
+    );
+    return withClientRecord({
+      db: this.prisma,
+      type: 'TRACE_CORRECTION',
+      op: 'maturitySampleCorrection.create',
+      wineryId,
+      clientRecordId: dto.clientRecordId,
+      parentId: sampleId,
+      request: client,
+      fallbackBody: dto,
+      load: (id) => this.findView(id),
+      create: (columns) =>
+        this.createMaturitySampleRecord(wineryId, user, sampleId, dto, columns),
+    });
+  }
+
+  private async createMaturitySampleRecord(
+    wineryId: string,
+    user: { id: string; role: string | null },
+    sampleId: string,
+    dto: CreateMaturitySampleCorrectionDto,
+    columns: ClientRecordColumns | null,
+  ): Promise<CorrectionView> {
+    if (!canCorrect('MATURITY_SAMPLE', user.role)) {
+      throw new AppException(
+        403,
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+        'Tu rol no puede corregir este registro: lo corrige quien puede crearlo',
+      );
+    }
+    // Procedencia (B-14): una corrección no tiene fecha del hecho
+    const provenance = captureProvenance(dto.provenance, null);
+    const values = parseBody('MATURITY_SAMPLE', dto.kind, dto.changes);
+    const reason = dto.reason.trim();
+    const id = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM maturity_samples
+        WHERE id = ${sampleId}::uuid AND winery_id = ${wineryId}::uuid
+        FOR UPDATE`;
+      if (locked.length === 0) {
+        throw new NotFoundException(
+          `Muestreo de madurez con ID ${sampleId} no encontrado en esta bodega`,
+        );
+      }
+      const row = await tx.maturitySample.findUniqueOrThrow({
+        where: { id: sampleId },
+      });
+      assertNotVoided(row.voidedAt);
+      const clock = await dbClock(tx);
+      const membership = await actorMembership(tx, user.id, wineryId);
+      let changes: CorrectionChange[] = [];
+      if (dto.kind === 'VOID') {
+        await tx.maturitySample.update({
+          where: { id: row.id },
+          data: { voidedAt: clock.now },
+        });
+      } else {
+        changes = diff(row, values);
+        if (changes.length === 0) {
+          throw ValidationException.forField(
+            'changes',
+            'La corrección no cambia ningún valor del muestreo',
+          );
+        }
+        if (values.measuredAt instanceof Date) {
+          assertInstantNotFuture(
+            'changes.measuredAt',
+            values.measuredAt,
+            clock,
+          );
+          // La fecha corregida sigue en la campaña del muestreo
+          const issues = maturitySampleIssues({
+            harvestYear: row.harvestYear,
+            measuredAt: values.measuredAt,
+          });
+          if (issues.length > 0) {
+            throw ValidationException.forField(
+              'changes.measuredAt',
+              `measuredAt debe quedar en la campaña ${row.harvestYear} (año en America/La_Paz)`,
+            );
+          }
+        }
+        await tx.maturitySample.update({
+          where: { id: row.id },
+          data: {
+            ...(values.brixDegrees !== undefined && {
+              brixDegrees: new Prisma.Decimal(values.brixDegrees as number),
+            }),
+            ...(values.ph !== undefined && { ph: decimal(values.ph) }),
+            ...(values.acidityGl !== undefined && {
+              acidityGl: decimal(values.acidityGl),
+            }),
+            ...(values.berryWeightG !== undefined && {
+              berryWeightG: decimal(values.berryWeightG),
+            }),
+            ...(values.measuredAt instanceof Date && {
+              measuredAt: values.measuredAt,
+            }),
+            ...(values.notes !== undefined && {
+              notes: values.notes as string | null,
+            }),
+          },
+        });
+      }
+      const correction = await tx.traceCorrection.create({
+        data: {
+          lotId: null,
+          wineryId,
+          targetType: 'MATURITY_SAMPLE',
+          targetId: row.id,
+          kind: dto.kind,
+          changes: changes as unknown as Prisma.InputJsonArray,
+          reason,
+          createdAt: clock.now,
+          createdByMembershipId: membership?.id ?? null,
+          ...columns,
+          ...provenance.columns,
+        },
+      });
+      await this.audit.record(tx, {
+        action: AuditAction.CORRECTION_REGISTERED,
+        resource: { type: 'trace_correction', id: correction.id },
+        organizationId: wineryId,
+        before: Object.fromEntries(changes.map((c) => [c.field, c.before])),
+        after: {
+          ...Object.fromEntries(changes.map((c) => [c.field, c.after])),
+          target: { type: 'MATURITY_SAMPLE', id: row.id },
+          kind: dto.kind,
+          ...provenance.audit,
         },
         reason,
       });
@@ -539,12 +711,19 @@ export class CorrectionsService {
       }),
       this.prisma.traceCorrection.count({ where }),
     ]);
-    const actors = await resolveTraceActors(
-      this.prisma,
-      rows.map((r) => r.createdByMembershipId),
-    );
+    const [actors, provenance] = await Promise.all([
+      resolveTraceActors(
+        this.prisma,
+        rows.map((r) => r.createdByMembershipId),
+      ),
+      provenanceByIds(
+        this.prisma,
+        'TRACE_CORRECTION',
+        rows.map((r) => r.id),
+      ),
+    ]);
     return toPage(
-      rows.map((r) => toCorrectionView(r, actors)),
+      rows.map((r) => toCorrectionView(r, actors, provenance)),
       total,
       query,
     );
@@ -554,10 +733,11 @@ export class CorrectionsService {
     const row = await this.prisma.traceCorrection.findUniqueOrThrow({
       where: { id },
     });
-    const actors = await resolveTraceActors(this.prisma, [
-      row.createdByMembershipId,
+    const [actors, provenance] = await Promise.all([
+      resolveTraceActors(this.prisma, [row.createdByMembershipId]),
+      provenanceByIds(this.prisma, 'TRACE_CORRECTION', [row.id]),
     ]);
-    return toCorrectionView(row, actors);
+    return toCorrectionView(row, actors, provenance);
   }
 
   /**
@@ -605,7 +785,7 @@ export class CorrectionsService {
   }
 
   private apply(
-    type: Exclude<CorrectionTargetType, 'TERROIR'>,
+    type: Exclude<CorrectionTargetType, 'TERROIR' | 'MATURITY_SAMPLE'>,
     tx: Tx,
     ctx: Context,
   ): Promise<Applied> {
@@ -1614,7 +1794,7 @@ function parseBody(
   changes: Record<string, unknown> | undefined,
 ): Values {
   if (kind === 'VOID') {
-    if (!VOIDABLE_TARGETS.includes(type)) {
+    if (!isVoidable(type)) {
       throw ruleError(
         ErrorCode.TRC_CORRECTION_FIELD_NOT_CORRECTABLE,
         'Este registro no se anula: se corrige campo a campo (AMEND)',
@@ -1954,6 +2134,7 @@ export function readingsSummary(count: number, tankCode: string): string {
 function toCorrectionView(
   row: Prisma.TraceCorrectionGetPayload<object>,
   actors: Map<string, TraceActor>,
+  provenance: Map<string, ProvenanceView | null>,
 ): CorrectionView {
   return {
     id: row.id,
@@ -1967,5 +2148,6 @@ function toCorrectionView(
     reason: row.reason,
     createdAt: row.createdAt.toISOString(),
     createdBy: actorOf(actors, row.createdByMembershipId),
+    provenance: provenance.get(row.id) ?? null,
   };
 }

@@ -20,6 +20,7 @@ import { WalletsModule } from './modules/wallets/wallets.module';
 import { UsersModule } from './modules/users/users.module';
 import { WineriesModule } from './modules/wineries/wineries.module';
 import { TerroirsModule } from './modules/terroirs/terroirs.module';
+import { MaturitySamplesModule } from './modules/maturity-samples/maturity-samples.module';
 import { HarvestBatchesModule } from './modules/harvest-batches/harvest-batches.module';
 import { TraceabilityModule } from './modules/traceability/traceability.module';
 import { LotsModule } from './modules/lots/lots.module';
@@ -69,6 +70,7 @@ import { TokenizationModule } from './modules/tokenization/tokenization.module';
     UsersModule,
     WineriesModule,
     TerroirsModule,
+    MaturitySamplesModule,
     HarvestBatchesModule,
     TraceabilityModule,
     LotsModule,

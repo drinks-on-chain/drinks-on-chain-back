@@ -67,6 +67,15 @@ import {
   resolveRecordRef,
   withClientRecord,
 } from '@modules/lots/client-records';
+import {
+  captureProvenance,
+  ProvenanceView,
+  withProvenance,
+} from '@modules/lots/provenance';
+import {
+  harvestOccurredAt,
+  occurredAtOf,
+} from '@modules/lots/domain/provenance';
 
 /** Etapas del lote que aún admiten pesajes (§3.2). */
 const HARVEST_STAGES: readonly LotStage[] = ['ORIGIN', 'HARVEST', 'FERMENTING'];
@@ -188,6 +197,11 @@ export class HarvestBatchesService {
     const maturity: Maturity | null = dto.maturity ?? null;
     const netWeight = dto.grossWeightKg - dto.tareWeightKg;
     const intake = intakeOf(dto);
+    // Procedencia (B-14): no capturado antes del pesaje
+    const provenance = captureProvenance(
+      dto.provenance,
+      intake.at ?? harvestOccurredAt(null, intake.day),
+    );
 
     const id = await this.prisma.$transaction(async (tx) => {
       const clock = await dbClock(tx);
@@ -334,6 +348,7 @@ export class HarvestBatchesService {
           },
           createdByMembershipId: membership?.id ?? null,
           ...columns,
+          ...provenance.columns,
         },
       });
       let analysisId: string | null = null;
@@ -350,6 +365,8 @@ export class HarvestBatchesService {
               ? new Date(maturity.measuredAt)
               : (created.intakeAt ?? created.intakeDate),
             recordedByMembershipId: membership?.id ?? null,
+            // La misma captura que el pesaje
+            ...provenance.columns,
           },
         });
         analysisId = analysis.id;
@@ -383,7 +400,7 @@ export class HarvestBatchesService {
         action: AuditAction.HARVEST_BATCH_CREATED,
         resource: { type: 'harvest_batch', id: created.id },
         organizationId: wineryId,
-        after: created,
+        after: { ...created, ...provenance.audit },
       });
       return created.id;
     }, AUDIT_TX_OPTIONS);
@@ -563,6 +580,11 @@ export class HarvestBatchesService {
     dto: CreatePhytoDecisionDto,
     columns: ClientRecordColumns | null,
   ) {
+    // Procedencia (B-14): sin `decidedAt`, el dictamen es «ahora»
+    const provenance = captureProvenance(
+      dto.provenance,
+      occurredAtOf(dto.decidedAt),
+    );
     const notes = dto.notes?.trim() || null;
     if (
       (dto.decision === 'REJECTED' || dto.decision === 'QUARANTINE') &&
@@ -650,6 +672,7 @@ export class HarvestBatchesService {
           harvestBatchId: id,
           wineryId: harvest.wineryId,
           ...columns,
+          ...provenance.columns,
           decision: dto.decision,
           decidedAt,
           decidedByMembershipId: membership?.id ?? null,
@@ -704,6 +727,7 @@ export class HarvestBatchesService {
           inspectionReportKey: decision.inspectionReportKey,
           inspectionReportSha256: decision.inspectionReportSha256,
           certifiedByMemberId: updated.certifiedByMemberId,
+          ...provenance.audit,
         },
         reason: notes,
       });
@@ -780,6 +804,11 @@ export class HarvestBatchesService {
     dto: CreateMaturityAnalysisDto,
     columns: ClientRecordColumns | null,
   ): Promise<MaturityView> {
+    // Procedencia (B-14): no capturado antes de la medición
+    const provenance = captureProvenance(
+      dto.provenance,
+      occurredAtOf(dto.measuredAt),
+    );
     const analysisId = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM harvest_batches WHERE id = ${id}::uuid FOR UPDATE`;
       const harvest = await tx.harvestBatch.findFirst({
@@ -802,6 +831,7 @@ export class HarvestBatchesService {
           harvestBatchId: id,
           wineryId: harvest.wineryId,
           ...columns,
+          ...provenance.columns,
           brixDegrees: new Prisma.Decimal(dto.brixDegrees),
           ph: new Prisma.Decimal(dto.ph),
           acidityGl: new Prisma.Decimal(dto.acidityGl),
@@ -848,21 +878,27 @@ export class HarvestBatchesService {
         action: AuditAction.MATURITY_ANALYZED,
         resource: { type: 'maturity_analysis', id: analysis.id },
         organizationId: wineryId,
-        after: { ...analysis, harvestBatchId: id },
+        after: { ...analysis, harvestBatchId: id, ...provenance.audit },
       });
       return analysis.id;
     }, AUDIT_TX_OPTIONS);
     return this.maturityView(analysisId);
   }
 
-  private async maturityView(analysisId: string): Promise<MaturityView> {
+  private async maturityView(
+    analysisId: string,
+  ): Promise<MaturityView & { provenance: ProvenanceView | null }> {
     const row = await this.prisma.maturityAnalysis.findUniqueOrThrow({
       where: { id: analysisId },
     });
     const actors = await resolveTraceActors(this.prisma, [
       row.recordedByMembershipId,
     ]);
-    return toMaturityView(row, actors);
+    // Con su procedencia (B-14), como en el listado
+    const [view] = await withProvenance(this.prisma, 'MATURITY_ANALYSIS', [
+      toMaturityView(row, actors),
+    ]);
+    return view;
   }
 
   async listMaturityAnalyses(

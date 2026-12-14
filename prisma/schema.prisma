@@ -552,6 +552,7 @@ model Winery {
   fermentationLogs     FermentationLog[]
   enologicalTreatments EnologicalTreatment[]
   maturityAnalyses     MaturityAnalysis[]
+  maturitySamples      MaturitySample[]
   phytoDecisions       PhytoDecision[]
   attachments          LotAttachment[]
   wineAgingBatches     WineAgingBatch[]
@@ -690,6 +691,17 @@ model Device {
   sessions         Session[]
   revocations      DeviceRevocation[]
   pendingSummaries DevicePendingSummary[]
+
+  // Registros capturados desde este dispositivo (B-14)
+  capturedTerroirs        Terroir[]             @relation("TerroirDevice")
+  capturedHarvestBatches  HarvestBatch[]        @relation("HarvestBatchDevice")
+  capturedMaturity        MaturityAnalysis[]    @relation("MaturityAnalysisDevice")
+  capturedPhytoDecisions  PhytoDecision[]       @relation("PhytoDecisionDevice")
+  capturedLogs            FermentationLog[]     @relation("FermentationLogDevice")
+  capturedTreatments      EnologicalTreatment[] @relation("EnologicalTreatmentDevice")
+  capturedCorrections     TraceCorrection[]     @relation("TraceCorrectionDevice")
+  capturedAttachments     LotAttachment[]       @relation("LotAttachmentDevice")
+  capturedMaturitySamples MaturitySample[]      @relation("MaturitySampleDevice")
 
   @@unique([userId, installationId])
   @@map("devices")
@@ -1108,34 +1120,48 @@ model UserWallet {
 // pesaje sin lote, todo registro pertenece a un lote.
 // -----------------------------------------------------------------------------
 model Terroir {
-  id                       String   @id @default(uuid()) @db.Uuid
-  wineryId                 String   @map("winery_id") @db.Uuid
-  parcelName               String   @map("parcel_name") @db.VarChar(200)
-  cadastreCode             String?  @map("cadastre_code") @db.VarChar(50)
-  surfaceHectares          Decimal  @map("surface_hectares") @db.Decimal(10, 4)
-  altitudeMasl             Decimal  @map("altitude_masl") @db.Decimal(8, 2)
-  latitude                 Decimal? @map("latitude") @db.Decimal(10, 8)
-  longitude                Decimal? @map("longitude") @db.Decimal(11, 8)
-  geographicPolygonGeojson Json?    @map("geographic_polygon_geojson")
-  rawMaterialType          String   @map("raw_material_type") @db.VarChar(100)
-  varietyName              String   @map("variety_name") @db.VarChar(200)
-  soilType                 String?  @map("soil_type") @db.VarChar(100)
-  irrigationSystem         String?  @map("irrigation_system") @db.VarChar(100)
-  isDoEligible             Boolean  @default(false) @map("is_do_eligible")
-  doType                   String?  @map("do_type") @db.VarChar(100)
-  doCertificateUrl         String?  @map("do_certificate_url") @db.VarChar(500)
-  isActive                 Boolean  @default(true) @map("is_active")
-  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                       String    @id @default(uuid()) @db.Uuid
+  wineryId                 String    @map("winery_id") @db.Uuid
+  parcelName               String    @map("parcel_name") @db.VarChar(200)
+  cadastreCode             String?   @map("cadastre_code") @db.VarChar(50)
+  surfaceHectares          Decimal   @map("surface_hectares") @db.Decimal(10, 4)
+  altitudeMasl             Decimal   @map("altitude_masl") @db.Decimal(8, 2)
+  latitude                 Decimal?  @map("latitude") @db.Decimal(10, 8)
+  longitude                Decimal?  @map("longitude") @db.Decimal(11, 8)
+  geographicPolygonGeojson Json?     @map("geographic_polygon_geojson")
+  rawMaterialType          String    @map("raw_material_type") @db.VarChar(100)
+  varietyName              String    @map("variety_name") @db.VarChar(200)
+  soilType                 String?   @map("soil_type") @db.VarChar(100)
+  irrigationSystem         String?   @map("irrigation_system") @db.VarChar(100)
+  isDoEligible             Boolean   @default(false) @map("is_do_eligible")
+  doType                   String?   @map("do_type") @db.VarChar(100)
+  doCertificateUrl         String?   @map("do_certificate_url") @db.VarChar(500)
+  isActive                 Boolean   @default(true) @map("is_active")
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
-  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
-  clientRecordId           String?  @map("client_record_id") @db.Uuid
+  clientRecordId           String?   @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
-  clientPayloadHash        String?  @map("client_payload_hash") @db.Char(64)
+  clientPayloadHash        String?   @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt               DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline          Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId                 String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs            Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz               String?   @map("occurred_tz") @db.VarChar(40)
 
   // Relaciones
-  winery         Winery         @relation(fields: [wineryId], references: [id], onDelete: Restrict)
-  harvestBatches HarvestBatch[]
+  winery          Winery           @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+  harvestBatches  HarvestBatch[]
+  /// Muestreos de madurez previos a la vendimia (B-15)
+  maturitySamples MaturitySample[]
+
+  device Device? @relation("TerroirDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([wineryId])
@@ -1177,6 +1203,16 @@ model HarvestBatch {
   clientRecordId        String?         @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
   clientPayloadHash     String?         @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt            DateTime?       @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline       Boolean?        @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId              String?         @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs         Int?            @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz            String?         @map("occurred_tz") @db.VarChar(40)
 
   // Relaciones
   winery            Winery                  @relation(fields: [wineryId], references: [id], onDelete: Restrict)
@@ -1187,6 +1223,8 @@ model HarvestBatch {
   tankInputs        FermentationTankInput[]
   phytoDecisions    PhytoDecision[]
   maturityAnalyses  MaturityAnalysis[]
+
+  device Device? @relation("HarvestBatchDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, harvestBatchCode])
   @@unique([wineryId, clientRecordId])
@@ -1256,11 +1294,23 @@ model FermentationLog {
   clientRecordId     String?   @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
   clientPayloadHash  String?   @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt         DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline    Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId           String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs      Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz         String?   @map("occurred_tz") @db.VarChar(40)
 
   // Relaciones
   fermentationTank FermentationTank @relation(fields: [fermentationTankId], references: [id], onDelete: Restrict)
   recordedByUser   User             @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
   winery           Winery           @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("FermentationLogDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
@@ -1293,11 +1343,23 @@ model EnologicalTreatment {
   clientRecordId       String?           @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
   clientPayloadHash    String?           @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt           DateTime?         @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline      Boolean?          @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId             String?           @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs        Int?              @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz           String?           @map("occurred_tz") @db.VarChar(40)
 
   // Relaciones
   fermentationTank   FermentationTank @relation(fields: [fermentationTankId], references: [id], onDelete: Restrict)
   authorizedByMember WineryMember     @relation(fields: [authorizedByMemberId], references: [id], onDelete: Restrict)
   winery             Winery           @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("EnologicalTreatmentDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([fermentationTankId])
@@ -1629,9 +1691,21 @@ model PhytoDecision {
   clientRecordId         String?         @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
   clientPayloadHash      String?         @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt             DateTime?       @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline        Boolean?        @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId               String?         @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs          Int?            @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz             String?         @map("occurred_tz") @db.VarChar(40)
 
   harvestBatch HarvestBatch @relation(fields: [harvestBatchId], references: [id], onDelete: Restrict)
   winery       Winery       @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("PhytoDecisionDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, recordedAt])
@@ -1661,14 +1735,76 @@ model MaturityAnalysis {
   clientRecordId         String?   @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
   clientPayloadHash      String?   @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt             DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline        Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId               String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs          Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz             String?   @map("occurred_tz") @db.VarChar(40)
 
   harvestBatch HarvestBatch @relation(fields: [harvestBatchId], references: [id], onDelete: Restrict)
   winery       Winery       @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("MaturityAnalysisDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([harvestBatchId, measuredAt])
   @@index([wineryId, updatedAt, id])
   @@map("maturity_analyses")
+}
+
+/// Muestreo de madurez por parcela (B-15): lo mide el agrónomo antes de
+/// vendimiar para decidir cuándo cosechar. Fuera del lote, del expediente y
+/// del pasaporte. Solo inserción; se corrige o anula con una corrección
+/// (`trace_corrections` con `target_type = 'MATURITY_SAMPLE'` y `lot_id` nulo).
+model MaturitySample {
+  id                     String    @id @default(uuid()) @db.Uuid
+  wineryId               String    @map("winery_id") @db.Uuid
+  terroirId              String    @map("terroir_id") @db.Uuid
+  /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
+  clientRecordId         String?   @map("client_record_id") @db.Uuid
+  /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId`.
+  clientPayloadHash      String?   @map("client_payload_hash") @db.Char(64)
+  /// Campaña: el año de `measured_at` en America/La_Paz.
+  harvestYear            Int       @map("harvest_year")
+  measuredAt             DateTime  @map("measured_at") @db.Timestamptz(6)
+  brixDegrees            Decimal   @map("brix_degrees") @db.Decimal(5, 2)
+  /// Opcional, a diferencia del análisis del pesaje: en el campo a veces solo se mide °Bx.
+  ph                     Decimal?  @db.Decimal(4, 2)
+  /// g/L de ácido tartárico (misma escala que `maturity_analyses`).
+  acidityGl              Decimal?  @map("acidity_gl") @db.Decimal(6, 3)
+  /// Peso de 100 bayas en gramos.
+  berryWeightG           Decimal?  @map("berry_weight_g") @db.Decimal(6, 2)
+  notes                  String?   @db.Text
+  recordedByMembershipId String?   @map("recorded_by_membership_id") @db.Uuid
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// Anulado por una corrección `VOID`.
+  voidedAt               DateTime? @map("voided_at") @db.Timestamptz(6)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt             DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline        Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId               String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs          Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz             String?   @map("occurred_tz") @db.VarChar(40)
+
+  winery  Winery  @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+  terroir Terroir @relation(fields: [terroirId], references: [id], onDelete: Restrict)
+  device  Device? @relation("MaturitySampleDevice", fields: [deviceId], references: [id], onDelete: Restrict)
+
+  @@unique([wineryId, clientRecordId])
+  @@index([terroirId, measuredAt])
+  @@index([wineryId, updatedAt, id])
+  @@map("maturity_samples")
 }
 
 /// Entradas de uva a un tanque (§4.1): kilos de cada pesaje.
@@ -1740,23 +1876,35 @@ model BottleCodeExport {
 
 /// Corrección compensatoria (§9, EA-06): el original nunca se pierde.
 model TraceCorrection {
-  id                    String   @id @default(uuid()) @db.Uuid
-  lotId                 String?  @map("lot_id") @db.Uuid
-  wineryId              String   @map("winery_id") @db.Uuid
-  targetType            String   @map("target_type") @db.VarChar(30)
-  targetId              String   @map("target_id") @db.Uuid
+  id                    String    @id @default(uuid()) @db.Uuid
+  lotId                 String?   @map("lot_id") @db.Uuid
+  wineryId              String    @map("winery_id") @db.Uuid
+  targetType            String    @map("target_type") @db.VarChar(30)
+  targetId              String    @map("target_id") @db.Uuid
   /// `AMEND` | `VOID`
-  kind                  String   @db.VarChar(10)
-  changes               Json     @default("[]") @db.JsonB
-  reason                String   @db.Text
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  kind                  String    @db.VarChar(10)
+  changes               Json      @default("[]") @db.JsonB
+  reason                String    @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdByMembershipId String?   @map("created_by_membership_id") @db.Uuid
   /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el registro existente.
-  clientRecordId        String?  @map("client_record_id") @db.Uuid
+  clientRecordId        String?   @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId` (detecta un id reutilizado con otro contenido).
-  clientPayloadHash     String?  @map("client_payload_hash") @db.Char(64)
+  clientPayloadHash     String?   @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt            DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline       Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId              String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs         Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz            String?   @map("occurred_tz") @db.VarChar(40)
 
   lot Lot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("TraceCorrectionDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([lotId, createdAt])
@@ -1787,33 +1935,45 @@ model LotComplianceIssue {
 /// concreto (`targetType`/`targetId`, sin lote): la foto del ticket de
 /// báscula, de la uva, de la etiqueta del aditivo…
 model LotAttachment {
-  id                    String   @id @default(uuid()) @db.Uuid
+  id                    String    @id @default(uuid()) @db.Uuid
   /// Nulo en los adjuntos de registros (B-07): no entran en el lote ni en el expediente.
-  lotId                 String?  @map("lot_id") @db.Uuid
+  lotId                 String?   @map("lot_id") @db.Uuid
   /// Bodega (B-07): la del lote o la del registro.
-  wineryId              String   @map("winery_id") @db.Uuid
+  wineryId              String    @map("winery_id") @db.Uuid
   /// Registro al que se adjunta (B-07): los de `CorrectionTargetType` (`HARVEST_BATCH`, `TREATMENT`…).
-  targetType            String?  @map("target_type") @db.VarChar(30)
-  targetId              String?  @map("target_id") @db.Uuid
-  kind                  String   @db.VarChar(20)
-  title                 String   @db.VarChar(200)
-  key                   String   @db.VarChar(500)
-  mimeType              String?  @map("mime_type") @db.VarChar(100)
-  sizeBytes             Int?     @map("size_bytes")
-  sha256                String?  @db.Char(64)
+  targetType            String?   @map("target_type") @db.VarChar(30)
+  targetId              String?   @map("target_id") @db.Uuid
+  kind                  String    @db.VarChar(20)
+  title                 String    @db.VarChar(200)
+  key                   String    @db.VarChar(500)
+  mimeType              String?   @map("mime_type") @db.VarChar(100)
+  sizeBytes             Int?      @map("size_bytes")
+  sha256                String?   @db.Char(64)
   /// `PRIVATE` | `PUBLIC`
-  visibility            String   @default("PRIVATE") @db.VarChar(10)
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  visibility            String    @default("PRIVATE") @db.VarChar(10)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   /// Último cambio (B-02): lo pone la base (trigger `sync_touch_updated_at`), en milisegundos.
-  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdByMembershipId String?  @map("created_by_membership_id") @db.Uuid
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdByMembershipId String?   @map("created_by_membership_id") @db.Uuid
   /// Id generado por la app móvil (UUID v7, B-01): reenviarlo devuelve el adjunto existente.
-  clientRecordId        String?  @map("client_record_id") @db.Uuid
+  clientRecordId        String?   @map("client_record_id") @db.Uuid
   /// SHA-256 de `{ op, parentId, body }` del alta con `clientRecordId`.
-  clientPayloadHash     String?  @map("client_payload_hash") @db.Char(64)
+  clientPayloadHash     String?   @map("client_payload_hash") @db.Char(64)
+  /// Procedencia de la captura (B-14): reloj del teléfono al guardar en local, corregido con el desfase.
+  capturedAt            DateTime? @map("captured_at") @db.Timestamptz(6)
+  /// Procedencia (B-14): capturado sin conexión.
+  capturedOffline       Boolean?  @map("captured_offline")
+  /// Procedencia (B-14): dispositivo de `X-Device-Id` (B-05), nunca del cuerpo.
+  deviceId              String?   @map("device_id") @db.Uuid
+  /// Procedencia (B-14): desfase del reloj del teléfono medido por la app (ms).
+  clockOffsetMs         Int?      @map("clock_offset_ms")
+  /// Procedencia (B-14): zona IANA del teléfono.
+  occurredTz            String?   @map("occurred_tz") @db.VarChar(40)
 
   lot    Lot?   @relation(fields: [lotId], references: [id], onDelete: Restrict)
   winery Winery @relation(fields: [wineryId], references: [id], onDelete: Restrict)
+
+  device Device? @relation("LotAttachmentDevice", fields: [deviceId], references: [id], onDelete: Restrict)
 
   @@unique([wineryId, clientRecordId])
   @@index([lotId, createdAt])

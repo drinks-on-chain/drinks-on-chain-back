@@ -12,6 +12,7 @@ import {
   CaptureAction,
 } from '@modules/lots/domain/capture-roles';
 import { RecordAttachmentsService } from '@modules/lots/views/record-attachments.service';
+import { MaturitySamplesService } from '@modules/maturity-samples/maturity-samples.service';
 import { TerroirsService } from '@modules/terroirs/terroirs.service';
 import { CorrectionsService } from '@modules/traceability/services/corrections.service';
 import { FermentationService } from '@modules/traceability/services/fermentation.service';
@@ -65,6 +66,7 @@ export class SyncPushService {
     private readonly fermentation: FermentationService,
     private readonly corrections: CorrectionsService,
     private readonly attachments: RecordAttachmentsService,
+    private readonly samples: MaturitySamplesService,
     @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
   ) {
     const actor = (u: AuthenticatedUser) => ({ id: u.id, role: u.role });
@@ -157,6 +159,13 @@ export class SyncPushService {
         parent: null,
         run: (c, dto) =>
           this.attachments.create(c.wineryId, c.user, dto, c.client),
+      },
+      // B-15
+      'maturitySample.create': {
+        action: 'maturitySampleCreate',
+        parent: 'TERROIR',
+        run: (c, dto) =>
+          this.samples.create(c.wineryId, c.user.id, c.parentId, dto, c.client),
       },
     };
   }

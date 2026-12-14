@@ -15,6 +15,13 @@ import {
   ClientRecordIdInput,
   ClientRecordIdOutput,
 } from '@shared/dto/client-record-id.dto';
+import { MATURITY_RANGES } from '@modules/lots/domain/maturity';
+import {
+  ProvenanceDto,
+  ProvenanceInput,
+  ProvenanceOutput,
+  ProvenanceViewDto,
+} from '@shared/dto/provenance.dto';
 import { UpdatedAtOutput } from '@shared/dto/client-record-id.dto';
 
 export const PHYTO_DECISIONS = ['APPROVED', 'REJECTED', 'QUARANTINE'] as const;
@@ -24,6 +31,9 @@ export type PhytoDecisionValue = (typeof PHYTO_DECISIONS)[number];
 export class CreatePhytoDecisionDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
 
   @ApiProperty({ enum: PHYTO_DECISIONS })
   @IsIn(PHYTO_DECISIONS as unknown as string[])
@@ -87,6 +97,9 @@ export class PhytoDecisionResponseDto extends CorrectableResponseDto {
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
 
+  @ProvenanceOutput()
+  provenance!: ProvenanceViewDto | null;
+
   @ApiProperty({ format: 'uuid' })
   harvestBatchId!: string;
 
@@ -121,22 +134,37 @@ export class CreateMaturityAnalysisDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
 
-  @ApiProperty({ example: 22.4, minimum: 0, maximum: 40 })
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
+
+  @ApiProperty({
+    example: 22.4,
+    minimum: MATURITY_RANGES.brixDegrees.min,
+    maximum: MATURITY_RANGES.brixDegrees.max,
+  })
   @IsNumber()
-  @Min(0)
-  @Max(40)
+  @Min(MATURITY_RANGES.brixDegrees.min)
+  @Max(MATURITY_RANGES.brixDegrees.max)
   brixDegrees!: number;
 
-  @ApiProperty({ example: 3.45, minimum: 2, maximum: 5 })
+  @ApiProperty({
+    example: 3.45,
+    minimum: MATURITY_RANGES.ph.min,
+    maximum: MATURITY_RANGES.ph.max,
+  })
   @IsNumber()
-  @Min(2)
-  @Max(5)
+  @Min(MATURITY_RANGES.ph.min)
+  @Max(MATURITY_RANGES.ph.max)
   ph!: number;
 
-  @ApiProperty({ example: 6.8, minimum: 0, maximum: 30 })
+  @ApiProperty({
+    example: 6.8,
+    minimum: MATURITY_RANGES.acidityGl.min,
+    maximum: MATURITY_RANGES.acidityGl.max,
+  })
   @IsNumber()
-  @Min(0)
-  @Max(30)
+  @Min(MATURITY_RANGES.acidityGl.min)
+  @Max(MATURITY_RANGES.acidityGl.max)
   acidityGl!: number;
 
   @ApiProperty({ example: '2026-03-15T09:00:00Z', description: 'No futuro' })
@@ -159,6 +187,9 @@ export class MaturityAnalysisResponseDto extends CorrectableResponseDto {
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
+
+  @ProvenanceOutput()
+  provenance!: ProvenanceViewDto | null;
 
   @ApiProperty({ format: 'uuid' })
   harvestBatchId!: string;

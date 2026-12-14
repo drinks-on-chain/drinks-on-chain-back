@@ -71,6 +71,8 @@ describe('TerroirsService', () => {
     jest.clearAllMocks();
     mockPrismaService.settingGlobalValue.findMany.mockResolvedValue([]);
     mockPrismaService.traceCorrection.findMany.mockResolvedValue([]);
+    // Procedencia (B-14): la lectura de las columnas usa el mismo findMany
+    mockPrismaService.terroir.findMany.mockResolvedValue([]);
     mockPrismaService.settingOverride.findMany.mockResolvedValue([]);
   });
 

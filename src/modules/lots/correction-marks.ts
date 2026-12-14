@@ -1,5 +1,6 @@
 import type { CorrectionTargetType } from './domain/corrections';
 import type { DbClient } from './trace-db';
+import { hasProvenance, provenanceByIds, ProvenanceView } from './provenance';
 
 /**
  * Marcas de corrección de un registro (contrato O2 §9): los recursos
@@ -11,6 +12,11 @@ export interface CorrectionMarks {
   correctedFields: string[];
   voided: boolean;
   correctionIds: string[];
+  /**
+   * Procedencia de la captura (B-14), solo en los tipos que la tienen
+   * (parcela, pesaje, madurez, dictamen, lectura, tratamiento).
+   */
+  provenance?: ProvenanceView | null;
 }
 
 export const NO_CORRECTIONS: CorrectionMarks = {
@@ -33,6 +39,20 @@ export async function correctionMarks(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, targetId: true, kind: true, changes: true },
   });
+  // Procedencia de la captura (B-14): en los tipos que la tienen, todos los ids
+  const provenance = hasProvenance(type)
+    ? await provenanceByIds(client, type, unique)
+    : null;
+  if (provenance) {
+    for (const id of unique) {
+      marks.set(id, {
+        correctedFields: [],
+        voided: false,
+        correctionIds: [],
+        provenance: provenance.get(id) ?? null,
+      });
+    }
+  }
   for (const row of rows) {
     const current = marks.get(row.targetId) ?? {
       correctedFields: [],
@@ -70,6 +90,7 @@ export function withMarks<T extends { id: string }>(
     correctedFields: [...found.correctedFields],
     voided: found.voided,
     correctionIds: [...found.correctionIds],
+    ...(found.provenance !== undefined && { provenance: found.provenance }),
   };
 }
 

@@ -1,6 +1,7 @@
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import type { ErrorDetail } from '@shared/interfaces/api-response.interface';
 import { calendarDay } from './dates';
+import { MATURITY_RANGES } from './maturity';
 import { violation } from './trace-errors';
 
 /** Registros que admiten una corrección compensatoria (contrato O2 §9). */
@@ -15,7 +16,12 @@ export type CorrectionTargetType =
   | 'WINE_AGING'
   | 'PRODUCTION_BATCH'
   | 'BOTTLING'
-  | 'LAB_ANALYSIS';
+  | 'LAB_ANALYSIS'
+  /**
+   * Muestreo de madurez por parcela (B-15): fuera del lote. Se corrige con
+   * `POST /v1/maturity-samples/{id}/corrections`, nunca con la del lote.
+   */
+  | 'MATURITY_SAMPLE';
 
 export type CorrectionKind = 'AMEND' | 'VOID';
 
@@ -72,9 +78,9 @@ export const CORRECTABLE_FIELDS: Record<
     notes,
   },
   MATURITY_ANALYSIS: {
-    brixDegrees: { kind: 'number', min: 0, max: 40 },
-    ph: { kind: 'number', min: 2, max: 5 },
-    acidityGl: { kind: 'number', min: 0, max: 30 },
+    brixDegrees: { kind: 'number', ...MATURITY_RANGES.brixDegrees },
+    ph: { kind: 'number', ...MATURITY_RANGES.ph },
+    acidityGl: { kind: 'number', ...MATURITY_RANGES.acidityGl },
     measuredAt: { kind: 'instant' },
     notes,
   },
@@ -138,6 +144,21 @@ export const CORRECTABLE_FIELDS: Record<
     methanolMg100mlAa: optionalMeasure,
     copperContentMgL: optionalMeasure,
   },
+  // B-15: los del análisis del pesaje; pH y acidez admiten `null` (en el
+  // campo a veces solo se mide °Bx) y se añade el peso de 100 bayas
+  MATURITY_SAMPLE: {
+    brixDegrees: { kind: 'number', ...MATURITY_RANGES.brixDegrees },
+    ph: { kind: 'number', ...MATURITY_RANGES.ph, nullable: true },
+    acidityGl: { kind: 'number', ...MATURITY_RANGES.acidityGl, nullable: true },
+    berryWeightG: {
+      kind: 'number',
+      ...MATURITY_RANGES.berryWeightG,
+      exclusiveMin: true,
+      nullable: true,
+    },
+    measuredAt: { kind: 'instant' },
+    notes,
+  },
 };
 
 /** Registros que se pueden anular (`VOID`: dejan de contar). */
@@ -148,6 +169,15 @@ export const VOIDABLE_TARGETS: readonly CorrectionTargetType[] = [
   'TREATMENT',
   'LAB_ANALYSIS',
 ];
+
+/**
+ * El registro admite `VOID`. El muestreo de madurez (B-15) se anula, pero no
+ * entra en `VOIDABLE_TARGETS`: esa lista va en `meta.voidable` de los errores
+ * de la corrección del lote, que lee el ERP (R4).
+ */
+export function isVoidable(type: CorrectionTargetType): boolean {
+  return VOIDABLE_TARGETS.includes(type) || type === 'MATURITY_SAMPLE';
+}
 
 /**
  * S-17: una corrección la hace quien tiene el rol para **crear** ese registro
@@ -166,6 +196,7 @@ export const CORRECTION_ROLES: Record<CorrectionTargetType, readonly string[]> =
     PRODUCTION_BATCH: ['OWNER', 'ENOLOGIST'],
     BOTTLING: ['OWNER', 'ENOLOGIST'],
     LAB_ANALYSIS: ['OWNER', 'ENOLOGIST'],
+    MATURITY_SAMPLE: ['OWNER', 'ENOLOGIST', 'AGRONOMIST'],
   };
 
 export function canCorrect(

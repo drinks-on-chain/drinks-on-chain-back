@@ -20,6 +20,7 @@ import {
   TraceActorDto,
 } from '@modules/lots/dto/lot.dto';
 import { RecordAttachmentTargetDto } from '@modules/lots/contract/dto/record-attachments.dto';
+import { MaturitySampleResponseDto } from '@modules/maturity-samples/dto/maturity-sample.dto';
 import { TerroirResponseDto } from '@modules/terroirs/dto/terroir-response.dto';
 import {
   EnologicalTreatmentResponseDto,
@@ -30,6 +31,10 @@ import {
   ClientRecordIdOutput,
   UpdatedAtOutput,
 } from '@shared/dto/client-record-id.dto';
+import {
+  ProvenanceOutput,
+  ProvenanceViewDto,
+} from '@shared/dto/provenance.dto';
 import { DEFAULT_SYNC_PAGE_LIMIT, MAX_SYNC_PAGE_LIMIT } from '../sync.config';
 
 export class SyncPullQueryDto {
@@ -79,6 +84,9 @@ export class SyncAttachmentDto {
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
+
+  @ProvenanceOutput()
+  provenance!: ProvenanceViewDto | null;
 
   @ApiProperty({
     type: String,
@@ -156,6 +164,14 @@ export class SyncChangesDto {
 
   @ApiProperty({ type: () => SyncAttachmentDto, isArray: true })
   lotAttachments!: SyncAttachmentDto[];
+
+  @ApiProperty({
+    type: () => MaturitySampleResponseDto,
+    isArray: true,
+    description:
+      'Muestreos de madurez de las parcelas (B-15), los anulados incluidos (`voided`). En la descarga inicial, los medidos en los últimos 60 días (`SYNC_HARVEST_WINDOW_DAYS`)',
+  })
+  maturitySamples!: MaturitySampleResponseDto[];
 }
 
 export class SyncAdditiveDto {

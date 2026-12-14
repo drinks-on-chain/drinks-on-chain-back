@@ -31,6 +31,8 @@ import { TraceInsightsService } from '@modules/lots/views/trace-insights.service
 import { settingEntry } from '@modules/settings/settings.catalog';
 import { resolveSettingsFromDatabase } from '@modules/settings/settings.resolve';
 import { TerroirsService } from '@modules/terroirs/terroirs.service';
+import { MaturitySamplesService } from '@modules/maturity-samples/maturity-samples.service';
+import { provenanceByIds, ProvenanceView } from '@modules/lots/provenance';
 import type {
   SyncAlertsDto,
   SyncAttachmentDto,
@@ -101,7 +103,7 @@ const ORDER = [{ updatedAt: 'asc' as const }, { id: 'asc' as const }];
  * Descarga incremental de la app móvil (B-02): los cambios de la bodega
  * activa desde un cursor, en páginas pequeñas y reanudables. Recorre los tipos
  * en un orden fijo (parcelas → lotes → pesajes → madurez → dictámenes →
- * tanques → lecturas → tratamientos → adjuntos) por conjunto de claves
+ * tanques → lecturas → tratamientos → adjuntos → muestreos de madurez) por conjunto de claves
  * `(updated_at, id)`, con la marca de agua de la pasada menos un solapamiento.
  * Cada elemento sale con el mismo mapper que su endpoint de lectura.
  */
@@ -121,6 +123,7 @@ export class SyncPullService {
     private readonly terroirs: TerroirsService,
     private readonly harvests: HarvestBatchesService,
     private readonly insights: TraceInsightsService,
+    private readonly samples: MaturitySamplesService,
     @Inject(SYNC_SETTINGS) private readonly settings: SyncSettings,
   ) {
     this.phases = [
@@ -141,6 +144,12 @@ export class SyncPullService {
       {
         key: 'lotAttachments',
         read: (c, a, n) => this.readAttachments(c, a, n),
+      },
+      // B-15. Al final: los cursores ya emitidos guardan la posición del tipo
+      // por su índice y siguen apuntando al mismo tipo
+      {
+        key: 'maturitySamples',
+        read: (c, a, n) => this.readMaturitySamples(c, a, n),
       },
     ];
   }
@@ -470,16 +479,49 @@ export class SyncPullService {
       orderBy: ORDER,
       take,
     });
-    const actors = await resolveTraceActors(
-      this.prisma,
-      rows.map((r) => r.createdByMembershipId),
-    );
+    const [actors, provenance] = await Promise.all([
+      resolveTraceActors(
+        this.prisma,
+        rows.map((r) => r.createdByMembershipId),
+      ),
+      provenanceByIds(
+        this.prisma,
+        'ATTACHMENT',
+        rows.map((r) => r.id),
+      ),
+    ]);
     return {
       rows,
       items: rows.map((r) =>
-        toSyncAttachment(r, actorOf(actors, r.createdByMembershipId)),
+        toSyncAttachment(
+          r,
+          actorOf(actors, r.createdByMembershipId),
+          provenance.get(r.id) ?? null,
+        ),
       ),
     };
+  }
+
+  private async readMaturitySamples(
+    ctx: PhaseContext,
+    after: SyncCursorState['after'],
+    take: number,
+  ): Promise<PhaseResult> {
+    // Los anulados también (la app los retira). En la descarga inicial, solo
+    // los medidos en la ventana de los pesajes (60 días por defecto)
+    const from = ctx.since
+      ? null
+      : new Date(ctx.now.getTime() - this.settings.harvestWindowDays * DAY_MS);
+    const rows = await this.prisma.maturitySample.findMany({
+      where: {
+        wineryId: ctx.wineryId,
+        ...(from && { measuredAt: { gte: from } }),
+        AND: keyset(ctx, after),
+      },
+      orderBy: ORDER,
+      take,
+    });
+    return { rows, items: await this.samples.views(rows) };
   }
 
   // ── Catálogos y alertas (primera página de cada pasada) ───────────────────
@@ -535,6 +577,7 @@ export class SyncPullService {
 function toSyncAttachment(
   row: LotAttachment,
   createdBy: SyncAttachmentDto['createdBy'],
+  provenance: ProvenanceView | null,
 ): SyncAttachmentDto {
   return {
     id: row.id,
@@ -559,5 +602,6 @@ function toSyncAttachment(
     visibility: row.visibility,
     createdAt: row.createdAt.toISOString(),
     createdBy,
+    provenance,
   };
 }

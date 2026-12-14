@@ -13,6 +13,12 @@ import {
   ClientRecordIdInput,
   ClientRecordIdOutput,
 } from '@shared/dto/client-record-id.dto';
+import {
+  ProvenanceDto,
+  ProvenanceInput,
+  ProvenanceOutput,
+  ProvenanceViewDto,
+} from '@shared/dto/provenance.dto';
 import { WineryScopedPaginationQueryDto } from '@shared/dto/pagination-query.dto';
 import {
   RECORD_ATTACHMENT_KINDS,
@@ -44,6 +50,9 @@ export class RecordAttachmentTargetDto {
 export class CreateRecordAttachmentDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
 
   @ApiProperty({ type: () => RecordAttachmentTargetDto })
   @ValidateNested()
@@ -92,6 +101,9 @@ export class RecordAttachmentDto {
 
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
+
+  @ProvenanceOutput()
+  provenance!: ProvenanceViewDto | null;
 
   @ApiProperty({ type: () => RecordAttachmentTargetDto })
   target!: RecordAttachmentTargetDto;

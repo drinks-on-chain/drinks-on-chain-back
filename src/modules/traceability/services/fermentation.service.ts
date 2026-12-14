@@ -57,6 +57,12 @@ import {
   resolveRecordRef,
   withClientRecord,
 } from '@modules/lots/client-records';
+import {
+  captureProvenance,
+  ProvenanceView,
+  withProvenance,
+} from '@modules/lots/provenance';
+import { occurredAtOf } from '@modules/lots/domain/provenance';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
@@ -491,14 +497,14 @@ export class FermentationService {
     userId: string,
     dto: CreateFermentationLogDto,
     client?: ClientRecordRequest,
-  ): Promise<FermentationLog> {
+  ): Promise<FermentationLog & { provenance: ProvenanceView | null }> {
     const tankId = await resolveRecordRef(
       this.prisma,
       'FERMENTATION_TANK',
       wineryId,
       ref,
     );
-    return withClientRecord({
+    const log = await withClientRecord({
       db: this.prisma,
       type: 'FERMENTATION_LOG',
       op: 'fermentationLog.create',
@@ -512,6 +518,8 @@ export class FermentationService {
       create: (columns) =>
         this.createLog(wineryId, tankId, userId, dto, columns),
     });
+    // Con su procedencia (B-14), como en la ficha del tanque
+    return (await withProvenance(this.prisma, 'FERMENTATION_LOG', [log]))[0];
   }
 
   private async createLog(
@@ -521,6 +529,11 @@ export class FermentationService {
     dto: CreateFermentationLogDto,
     columns: ClientRecordColumns | null,
   ): Promise<FermentationLog> {
+    // Procedencia (B-14): no capturada antes de la lectura
+    const provenance = captureProvenance(
+      dto.provenance,
+      occurredAtOf(dto.recordedAt),
+    );
     return this.prisma.$transaction(async (tx) => {
       const recordedAt = new Date(dto.recordedAt);
       const { tank, lot, clock, membershipId } = await this.activeTank(
@@ -540,6 +553,7 @@ export class FermentationService {
           fermentationTankId: tankId,
           wineryId: tank.wineryId,
           ...columns,
+          ...provenance.columns,
           temperatureCelsius: new Prisma.Decimal(dto.temperatureCelsius),
           specificGravity:
             dto.specificGravity !== undefined
@@ -567,7 +581,7 @@ export class FermentationService {
         action: AuditAction.FERMENTATION_LOG_ADDED,
         resource: { type: 'fermentation_log', id: created.id },
         organizationId: wineryId,
-        after: afterClosed(created, tank.status),
+        after: { ...afterClosed(created, tank.status), ...provenance.audit },
       });
       return created;
     }, AUDIT_TX_OPTIONS);
@@ -583,14 +597,14 @@ export class FermentationService {
     userId: string,
     dto: CreateEnologicalTreatmentDto,
     client?: ClientRecordRequest,
-  ): Promise<EnologicalTreatment> {
+  ): Promise<EnologicalTreatment & { provenance: ProvenanceView | null }> {
     const tankId = await resolveRecordRef(
       this.prisma,
       'FERMENTATION_TANK',
       wineryId,
       ref,
     );
-    return withClientRecord({
+    const treatment = await withClientRecord({
       db: this.prisma,
       type: 'TREATMENT',
       op: 'enologicalTreatment.create',
@@ -604,6 +618,7 @@ export class FermentationService {
       create: (columns) =>
         this.createTreatment(wineryId, tankId, userId, dto, columns),
     });
+    return (await withProvenance(this.prisma, 'TREATMENT', [treatment]))[0];
   }
 
   private async createTreatment(
@@ -613,6 +628,11 @@ export class FermentationService {
     dto: CreateEnologicalTreatmentDto,
     columns: ClientRecordColumns | null,
   ): Promise<EnologicalTreatment> {
+    // Procedencia (B-14): no capturada antes de la aplicación
+    const provenance = captureProvenance(
+      dto.provenance,
+      occurredAtOf(dto.appliedAt),
+    );
     const member = await this.prisma.wineryMember.findFirst({
       where: { userId, wineryId, isActive: true },
     });
@@ -640,6 +660,7 @@ export class FermentationService {
           fermentationTankId: tankId,
           wineryId: tank.wineryId,
           ...columns,
+          ...provenance.columns,
           treatmentType: dto.treatmentType,
           additiveName: dto.additiveName,
           additiveSupplier: dto.additiveSupplier,
@@ -679,7 +700,7 @@ export class FermentationService {
         action: AuditAction.ENOLOGICAL_TREATMENT_ADDED,
         resource: { type: 'enological_treatment', id: created.id },
         organizationId: wineryId,
-        after: afterClosed(created, tank.status),
+        after: { ...afterClosed(created, tank.status), ...provenance.audit },
       });
       return created;
     }, AUDIT_TX_OPTIONS);

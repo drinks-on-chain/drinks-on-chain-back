@@ -23,30 +23,41 @@ import {
 } from '@nestjs/swagger';
 import { CreateLotDto } from '@modules/lots/dto/lot.dto';
 import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
+import { MATURITY_RANGES } from '@modules/lots/domain/maturity';
+import { ProvenanceDto, ProvenanceInput } from '@shared/dto/provenance.dto';
 
 /** Análisis de madurez (§3.3): Brix 0–40, pH 2–5, acidez 0–30 g/L. */
 export class MaturityInputDto {
-  @ApiProperty({ example: 22.4, minimum: 0, maximum: 40, description: '°Bx' })
+  @ApiProperty({
+    example: 22.4,
+    minimum: MATURITY_RANGES.brixDegrees.min,
+    maximum: MATURITY_RANGES.brixDegrees.max,
+    description: '°Bx',
+  })
   @IsNumber()
-  @Min(0)
-  @Max(40)
+  @Min(MATURITY_RANGES.brixDegrees.min)
+  @Max(MATURITY_RANGES.brixDegrees.max)
   brixDegrees!: number;
 
-  @ApiProperty({ example: 3.45, minimum: 2, maximum: 5 })
+  @ApiProperty({
+    example: 3.45,
+    minimum: MATURITY_RANGES.ph.min,
+    maximum: MATURITY_RANGES.ph.max,
+  })
   @IsNumber()
-  @Min(2)
-  @Max(5)
+  @Min(MATURITY_RANGES.ph.min)
+  @Max(MATURITY_RANGES.ph.max)
   ph!: number;
 
   @ApiProperty({
     example: 6.8,
-    minimum: 0,
-    maximum: 30,
+    minimum: MATURITY_RANGES.acidityGl.min,
+    maximum: MATURITY_RANGES.acidityGl.max,
     description: 'Acidez total en g/L de ácido tartárico',
   })
   @IsNumber()
-  @Min(0)
-  @Max(30)
+  @Min(MATURITY_RANGES.acidityGl.min)
+  @Max(MATURITY_RANGES.acidityGl.max)
   acidityGl!: number;
 
   @ApiPropertyOptional({
@@ -61,6 +72,9 @@ export class MaturityInputDto {
 export class CreateHarvestBatchDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
 
   @ApiPropertyOptional({
     format: 'uuid',

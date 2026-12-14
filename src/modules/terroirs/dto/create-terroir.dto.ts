@@ -10,10 +10,14 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ClientRecordIdInput } from '@shared/dto/client-record-id.dto';
+import { ProvenanceDto, ProvenanceInput } from '@shared/dto/provenance.dto';
 
 export class CreateTerroirDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
 
   @ApiProperty({
     example: 'Cuartel 4 - La Finca El Potrero',

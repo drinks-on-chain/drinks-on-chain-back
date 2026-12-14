@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
@@ -15,6 +15,12 @@ import {
   ClientRecordIdInput,
   ClientRecordIdOutput,
 } from '@shared/dto/client-record-id.dto';
+import {
+  ProvenanceDto,
+  ProvenanceInput,
+  ProvenanceOutput,
+  ProvenanceViewDto,
+} from '@shared/dto/provenance.dto';
 
 /** Registros que admiten corrección compensatoria (contrato O2 §9). */
 export const CORRECTION_TARGET_TYPES = [
@@ -62,6 +68,9 @@ export class CreateLotCorrectionDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
 
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
+
   @ApiProperty({ type: () => CorrectionTargetDto })
   @ValidateNested()
   @Type(() => CorrectionTargetDto)
@@ -100,6 +109,9 @@ export class CreateTerroirCorrectionDto {
   @ClientRecordIdInput()
   clientRecordId?: string;
 
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
+
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
@@ -114,6 +126,48 @@ export class CreateTerroirCorrectionDto {
     minLength: 10,
     maxLength: 500,
     example: 'Altitud medida de nuevo con GPS diferencial',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(10, 500)
+  reason!: string;
+}
+
+/**
+ * Corrección de un muestreo de madurez por parcela (B-15): el registro va en
+ * la ruta (`POST /v1/maturity-samples/{id}/corrections`), no en el cuerpo.
+ */
+export class CreateMaturitySampleCorrectionDto {
+  @ClientRecordIdInput()
+  clientRecordId?: string;
+
+  @ProvenanceInput()
+  provenance?: ProvenanceDto;
+
+  @ApiProperty({
+    enum: CORRECTION_KINDS,
+    description: '`VOID`: el muestreo deja de contar en el historial',
+  })
+  @IsIn(CORRECTION_KINDS)
+  kind!: (typeof CORRECTION_KINDS)[number];
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    example: { brixDegrees: 21.2 },
+    description:
+      'Campo → valor nuevo; obligatorio en `AMEND`: `brixDegrees`, `ph` (o `null`), `acidityGl` (o `null`), ' +
+      '`berryWeightG` (o `null`), `measuredAt` (dentro de la misma campaña) y `notes`. Otro campo → 422 ' +
+      '`TRC_CORRECTION_FIELD_NOT_CORRECTABLE`.',
+  })
+  @IsOptional()
+  @IsObject()
+  changes?: Record<string, unknown>;
+
+  @ApiProperty({
+    minLength: 10,
+    maxLength: 500,
+    example: 'El refractómetro no estaba calibrado',
   })
   @Transform(trim)
   @IsString()
@@ -141,6 +195,9 @@ export class CorrectionDto {
   @ClientRecordIdOutput()
   clientRecordId!: string | null;
 
+  @ProvenanceOutput()
+  provenance!: ProvenanceViewDto | null;
+
   @ApiProperty({
     type: String,
     format: 'uuid',
@@ -166,4 +223,20 @@ export class CorrectionDto {
 
   @ApiProperty({ type: () => TraceActorDto })
   createdBy!: TraceActorDto;
+}
+
+export class MaturitySampleCorrectionTargetDto {
+  @ApiProperty({ enum: ['MATURITY_SAMPLE'] })
+  type!: 'MATURITY_SAMPLE';
+
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+}
+
+/** Corrección de un muestreo de madurez (B-15): sin lote. */
+export class MaturitySampleCorrectionDto extends OmitType(CorrectionDto, [
+  'target',
+] as const) {
+  @ApiProperty({ type: () => MaturitySampleCorrectionTargetDto })
+  target!: MaturitySampleCorrectionTargetDto;
 }

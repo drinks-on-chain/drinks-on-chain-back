@@ -43,7 +43,9 @@ import {
 import {
   CorrectionDto,
   CreateLotCorrectionDto,
+  CreateMaturitySampleCorrectionDto,
   CreateTerroirCorrectionDto,
+  MaturitySampleCorrectionDto,
 } from './dto/corrections.dto';
 import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 
@@ -166,6 +168,55 @@ export class TerroirCorrectionsController {
     @ClientRecord() client: ClientRecordContext,
   ) {
     return this.corrections.createForTerroir(
+      wineryId,
+      { id: user.id, role: user.role },
+      id,
+      dto,
+      client,
+    );
+  }
+}
+
+/** Corrección de un muestreo de madurez por parcela (B-15). */
+@ApiTags('Terroirs y Parcelas')
+@ApiBearerAuth()
+@OrgType('WINERY')
+@RequireActiveOrg()
+@PlatformReadOnly()
+@Controller('maturity-samples')
+export class MaturitySampleCorrectionsController {
+  constructor(private readonly corrections: CorrectionsService) {}
+
+  @Post(':id/corrections')
+  @HttpCode(HttpStatus.CREATED)
+  @Idempotent()
+  @Roles(...CAPTURE_ROLES.maturitySampleCreate)
+  @ApiOperation({
+    summary: 'Corregir o anular un muestreo de madurez',
+    description:
+      'B-15: `AMEND` de `brixDegrees`, `ph`, `acidityGl`, `berryWeightG`, `measuredAt` (dentro de la misma campaña) ' +
+      'y `notes`, o `VOID` (deja de contar en el historial). El original queda en `changes[].before` y en la ' +
+      'bitácora. La corrección tiene `lotId: null`. `:id` admite el `clientRecordId` del muestreo.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    type: MaturitySampleCorrectionDto,
+  })
+  @ApiErrorCodes(HttpStatus.NOT_FOUND, ['NOT_FOUND (muestreo)'])
+  @ApiErrorCodes(HttpStatus.CONFLICT, [
+    'CONFLICT (muestreo ya anulado)',
+    'CLIENT_RECORD_ID_REUSED',
+  ])
+  @ApiPlatformReadOnly()
+  @ApiRuleErrors(['TRC_CORRECTION_FIELD_NOT_CORRECTABLE', 'TRC_DATE_IN_FUTURE'])
+  create(
+    @TenantId() wineryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateMaturitySampleCorrectionDto,
+    @ClientRecord() client: ClientRecordContext,
+  ) {
+    return this.corrections.createForMaturitySample(
       wineryId,
       { id: user.id, role: user.role },
       id,

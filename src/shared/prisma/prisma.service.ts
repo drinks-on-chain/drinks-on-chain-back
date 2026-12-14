@@ -7,15 +7,29 @@ import {
 import { Prisma, PrismaClient } from '@prisma/client';
 
 /** Huella del alta con `clientRecordId` (B-01): solo para detectar reenvíos. */
+/**
+ * Procedencia de la captura (B-14): nunca sale suelta en una fila; las
+ * respuestas internas la dan anidada en `provenance` (`lots/provenance.ts`) y
+ * los endpoints públicos no la ven (R6).
+ */
+const PROVENANCE_COLUMNS = {
+  capturedAt: true,
+  capturedOffline: true,
+  deviceId: true,
+  clockOffsetMs: true,
+  occurredTz: true,
+} as const;
+
 const HIDDEN_COLUMNS = {
-  terroir: { clientPayloadHash: true },
-  harvestBatch: { clientPayloadHash: true },
-  maturityAnalysis: { clientPayloadHash: true },
-  phytoDecision: { clientPayloadHash: true },
-  fermentationLog: { clientPayloadHash: true },
-  enologicalTreatment: { clientPayloadHash: true },
-  traceCorrection: { clientPayloadHash: true },
-  lotAttachment: { clientPayloadHash: true },
+  terroir: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  harvestBatch: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  maturityAnalysis: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  phytoDecision: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  fermentationLog: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  enologicalTreatment: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  traceCorrection: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  lotAttachment: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
+  maturitySample: { clientPayloadHash: true, ...PROVENANCE_COLUMNS },
 } satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()
