@@ -2,6 +2,12 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · Dependencias con avisos de seguridad
+
+### Seguridad
+
+- `compression` 1.8.2 (GHSA-vc2v-76pw-4v95) y `effect` ≥ 3.22.1, transitiva de Prisma, con un override de pnpm (GHSA-7589-6fvf-x4pw). La auditoría de la CI bloqueaba el despliegue a desarrollo.
+
 ## Sin publicar · App móvil: matriz de permisos y vectores de paridad (B-17)
 
 ### Añadido
