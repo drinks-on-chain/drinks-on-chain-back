@@ -7,16 +7,14 @@ import { buildApiErrorResponse } from '@shared/filters/global-exception.filter';
 import { createAppValidationPipe } from '@shared/pipes/app-validation.pipe';
 import { HarvestBatchesService } from '@modules/harvest-batches/harvest-batches.service';
 import type { ClientRecordRequest } from '@modules/lots/client-records';
-import {
-  CAPTURE_ROLES,
-  CaptureAction,
-} from '@modules/lots/domain/capture-roles';
 import { RecordAttachmentsService } from '@modules/lots/views/record-attachments.service';
 import { MaturitySamplesService } from '@modules/maturity-samples/maturity-samples.service';
 import { TerroirsService } from '@modules/terroirs/terroirs.service';
 import { CorrectionsService } from '@modules/traceability/services/corrections.service';
 import { FermentationService } from '@modules/traceability/services/fermentation.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 import {
+  SYNC_PUSH_ACTIONS,
   SYNC_PUSH_BODY_DTOS,
   SyncPushDto,
   SyncPushOperationDto,
@@ -40,8 +38,6 @@ interface OperationContext {
 }
 
 interface Handler {
-  /** Roles del endpoint individual (`CAPTURE_ROLES`). */
-  action: CaptureAction;
   /** Tipo de padre obligatorio, o `null` si no lleva (y no debe llevar). */
   parent: SyncPushParentType | null;
   run(ctx: OperationContext, dto: never): Promise<unknown>;
@@ -72,18 +68,15 @@ export class SyncPushService {
     const actor = (u: AuthenticatedUser) => ({ id: u.id, role: u.role });
     this.handlers = {
       'terroir.create': {
-        action: 'terroirCreate',
         parent: null,
         run: (c, dto) => this.terroirs.create(c.wineryId, dto, c.client),
       },
       'harvestBatch.create': {
-        action: 'harvestBatchCreate',
         parent: null,
         run: (c, dto) =>
           this.harvests.create(c.wineryId, actor(c.user), dto, c.client),
       },
       'maturityAnalysis.create': {
-        action: 'maturityAnalysisCreate',
         parent: 'HARVEST_BATCH',
         run: (c, dto) =>
           this.harvests.addMaturityAnalysis(
@@ -95,7 +88,6 @@ export class SyncPushService {
           ),
       },
       'phytoDecision.create': {
-        action: 'phytoDecisionCreate',
         parent: 'HARVEST_BATCH',
         run: (c, dto) =>
           this.harvests.decide(
@@ -107,7 +99,6 @@ export class SyncPushService {
           ),
       },
       'fermentationLog.create': {
-        action: 'fermentationLogCreate',
         parent: 'FERMENTATION_TANK',
         run: (c, dto) =>
           this.fermentation.addLog(
@@ -119,7 +110,6 @@ export class SyncPushService {
           ),
       },
       'enologicalTreatment.create': {
-        action: 'enologicalTreatmentCreate',
         parent: 'FERMENTATION_TANK',
         run: (c, dto) =>
           this.fermentation.addTreatment(
@@ -131,7 +121,6 @@ export class SyncPushService {
           ),
       },
       'lotCorrection.create': {
-        action: 'lotCorrectionCreate',
         parent: 'LOT',
         run: (c, dto) =>
           this.corrections.createForLot(
@@ -143,7 +132,6 @@ export class SyncPushService {
           ),
       },
       'terroirCorrection.create': {
-        action: 'terroirCorrectionCreate',
         parent: 'TERROIR',
         run: (c, dto) =>
           this.corrections.createForTerroir(
@@ -155,14 +143,12 @@ export class SyncPushService {
           ),
       },
       'attachment.create': {
-        action: 'recordAttachmentCreate',
         parent: null,
         run: (c, dto) =>
           this.attachments.create(c.wineryId, c.user, dto, c.client),
       },
       // B-15
       'maturitySample.create': {
-        action: 'maturitySampleCreate',
         parent: 'TERROIR',
         run: (c, dto) =>
           this.samples.create(c.wineryId, c.user.id, c.parentId, dto, c.client),
@@ -216,7 +202,9 @@ export class SyncPushService {
           'La plataforma solo lee la trazabilidad',
         );
       }
-      const roles: readonly string[] = CAPTURE_ROLES[handler.action];
+      const roles: readonly string[] = rolesFor(
+        SYNC_PUSH_ACTIONS[operation.type],
+      );
       if (!user.role || !roles.includes(user.role)) {
         throw new AppException(
           403,

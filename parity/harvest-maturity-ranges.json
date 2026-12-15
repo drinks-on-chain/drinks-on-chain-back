@@ -1,0 +1,71 @@
+{
+  "rule": "harvest.maturityRanges",
+  "source": "src/modules/lots/domain/maturity.ts",
+  "note": "Madurez de un pesaje (`maturity` del alta y `POST /v1/harvest-batches/{id}/maturity-analyses`).",
+  "cases": [
+    {
+      "name": "valores normales",
+      "input": {
+        "brixDegrees": "22.40",
+        "ph": "3.45",
+        "acidityGl": "6.200"
+      },
+      "expected": {
+        "invalidFields": []
+      }
+    },
+    {
+      "name": "mínimos",
+      "input": {
+        "brixDegrees": "0.00",
+        "ph": "2.00",
+        "acidityGl": "0.000"
+      },
+      "expected": {
+        "invalidFields": []
+      }
+    },
+    {
+      "name": "máximos",
+      "input": {
+        "brixDegrees": "40.00",
+        "ph": "5.00",
+        "acidityGl": "30.000"
+      },
+      "expected": {
+        "invalidFields": []
+      }
+    },
+    {
+      "name": "por debajo",
+      "input": {
+        "brixDegrees": "-0.01",
+        "ph": "1.99",
+        "acidityGl": "-0.001"
+      },
+      "expected": {
+        "invalidFields": ["acidityGl", "brixDegrees", "ph"]
+      }
+    },
+    {
+      "name": "por encima",
+      "input": {
+        "brixDegrees": "40.01",
+        "ph": "5.01",
+        "acidityGl": "30.001"
+      },
+      "expected": {
+        "invalidFields": ["acidityGl", "brixDegrees", "ph"]
+      }
+    },
+    {
+      "name": "en el pesaje, pH y acidez son obligatorios",
+      "input": {
+        "brixDegrees": "22.40"
+      },
+      "expected": {
+        "invalidFields": ["acidityGl", "ph"]
+      }
+    }
+  ]
+}

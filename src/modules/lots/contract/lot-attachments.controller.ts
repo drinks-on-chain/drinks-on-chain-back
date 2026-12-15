@@ -43,6 +43,7 @@ import {
   CreateLotAttachmentDto,
   LotAttachmentDto,
 } from './dto/lot-attachments.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Archivos privados del lote (contrato O2 §11.5). */
 @ApiTags('Lotes (Ola 2)')
@@ -58,7 +59,7 @@ export class LotAttachmentsController {
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
   // AGRONOMIST y OPERATOR adjuntan a sus propios registros (§14)
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR')
+  @Roles(...rolesFor('attachment.create'))
   @ApiOperation({
     summary: 'Adjuntar un archivo al lote',
     description:
@@ -84,7 +85,7 @@ export class LotAttachmentsController {
   }
 
   @Get(':id/attachments')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Archivos del lote',
     description:
@@ -108,7 +109,7 @@ export class LotAttachmentsController {
   @Post(':id/attachments/:attachmentId/visibility')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('attachment.visibility'))
   @ApiOperation({
     summary: 'Cambiar la visibilidad de un archivo del lote',
     description:

@@ -28,6 +28,7 @@ import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { ValidationException } from '@shared/exceptions/validation.exception';
 import { ApiPaginatedResponse } from '@shared/decorators/api-paginated-response.decorator';
 import type { Paginated } from '@shared/interfaces/api-response.interface';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /**
  * Directorio (plataforma) y perfil de la bodega activa (0.1). La
@@ -97,7 +98,7 @@ export class WineriesController {
   @Patch('my')
   @HttpCode(HttpStatus.OK)
   @OrgType('WINERY')
-  @Roles('OWNER')
+  @Roles(...rolesFor('winery.manage'))
   @RequireActiveOrg()
   @ApiOperation({
     summary: 'Actualizar datos de la bodega',

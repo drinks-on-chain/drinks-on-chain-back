@@ -37,6 +37,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Destilación y Procesos Especiales (Singani)')
 @ApiBearerAuth()
@@ -52,7 +53,7 @@ export class ProductionBatchesController {
   @Post('distillation')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('distillation.create'))
   @ApiOperation({
     summary: 'Abrir una destilación de singani',
     description:
@@ -88,7 +89,7 @@ export class ProductionBatchesController {
   }
 
   @Get(':id/rest-status')
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('distillation.read'))
   @ApiOperation({
     summary: 'Verificar días de reposo inerte (D.O. Singani)',
     description:
@@ -107,7 +108,7 @@ export class ProductionBatchesController {
   }
 
   @Get(':id')
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('distillation.read'))
   @ApiOperation({
     summary: 'Obtener detalle de lote de producción/destilación',
     description:
@@ -127,7 +128,7 @@ export class ProductionBatchesController {
   }
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('distillation.read'))
   @ApiOperation({
     summary: 'Listar lotes de destilación y producción',
     description:

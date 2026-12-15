@@ -38,7 +38,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Terroirs y Parcelas')
 @ApiBearerAuth()
@@ -52,7 +52,7 @@ export class TerroirsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.terroirCreate)
+  @Roles(...rolesFor('terroir.write'))
   @ApiOperation({
     summary: 'Registrar una nueva parcela de cultivo',
     description:
@@ -78,7 +78,7 @@ export class TerroirsController {
   // OPERATOR: lectura mínima para elegir la parcela del pesaje (contrato O1
   // §11 bis, propuesta de coordinación); sin alta ni edición
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('terroir.read'))
   @ApiOperation({
     summary: 'Listar parcelas de la bodega',
     description:
@@ -95,7 +95,7 @@ export class TerroirsController {
   }
 
   @Get(':id')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('terroir.read'))
   @ApiOperation({
     summary: 'Obtener detalle de una parcela',
     description:
@@ -115,7 +115,7 @@ export class TerroirsController {
   }
 
   @Patch(':id')
-  @Roles('OWNER', 'AGRONOMIST')
+  @Roles(...rolesFor('terroir.write'))
   @ApiOperation({
     summary: 'Actualizar datos de una parcela',
     description:

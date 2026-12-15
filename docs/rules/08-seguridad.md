@@ -34,7 +34,7 @@
 ### C. Organizaciones y roles por membresía — ajustado por A-33 (27-09-2026)
 - Los permisos van **por membresía** (persona + organización + rol), nunca por un rol global de la persona. `users.user_role` se retiró en H1; `winery_members` no autoriza nada (solo autoría de la trazabilidad y matrícula).
 - Una ruta de una organización **solo escribe membresías de esa organización** (SE-01): el equipo entra por invitación (`POST /organizations/current/invitations`) y aceptarla añade o reactiva la membresía de esa bodega y nada más; nunca toca las membresías de otra organización (plataforma incluida).
-- `@Audience()`, `@OrgType()` y `@Roles()` se evalúan contra la organización activa de la sesión; la matriz de roles del ERP está en `docs/arquitectura/identidad.md`.
+- `@Audience()`, `@OrgType()` y `@Roles()` se evalúan contra la organización activa de la sesión; la matriz de roles del ERP es `src/shared/permissions/erp-permissions.ts` (B-17), publicada en `GET /v1/meta/permissions`. Una ruta de bodega usa `@Roles(...rolesFor('acción'))`, nunca una lista suelta.
 - Toda ruta del ERP lleva `@RequireActiveOrg()` (SE-05).
 
 ### D. Sesiones — ajustado por A-33 (27-09-2026)

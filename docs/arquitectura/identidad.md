@@ -108,14 +108,14 @@ Guards globales (`AppModule`, en este orden): límite de peticiones → **`Acces
 |---|---|
 | `@Audience('STAFF')` | claim `aud` |
 | `@OrgType('WINERY')` | tipo de la organización activa |
-| `@Roles('OWNER', 'ENOLOGIST')` | rol en la organización activa |
+| `@Roles(...rolesFor('lot.write'))` | rol en la organización activa |
 | `@RequireActiveOrg({ allow? })` | SE-05: bodega activa en estado `ACTIVE` (o uno de `allow`). **Activo por defecto desde la Ola 1**: 403 `ORG_NOT_ACTIVE` con `details: [{ field: null, message: <estado> }]`; `FEATURE_ENFORCE_ACTIVE_ORG=false` lo deja en aviso (ver [`organizaciones.md`](organizaciones.md#bodega-no-activa-en-el-erp-se-05)) |
 
 - **Rutas de bodega** (`@OrgType('WINERY')`: todo el ERP y `wineries/my`): la bodega es la activa; si la petición apunta a otra (`wineryId` en ruta, query o cuerpo) → **404**. El personal de plataforma pasa sin rol de bodega: `SUPERADMIN`, `ADMIN` y `OPERATIONS` leen y escriben, `SUPPORT` solo lee; eligen la bodega con `?wineryId=` y **las escrituras lo exigen** (422 con `details[{ field: 'wineryId' }]`, OP-07); una bodega inexistente → 404 `ORG_NOT_FOUND`.
 - **Rutas de plataforma** (`GET /wineries` y `/platform/*`; permisos por la matriz de `permissions.ts`).
 - **SE-01**: una bodega solo escribe **su** membresía: el equipo entra por invitación (`POST /organizations/current/invitations`, aceptación con `MembershipsService.addToWinery`) y nunca toca membresías de otra organización. Ya miembro activo → 409 `ORG_ALREADY_MEMBER`; bloqueada por la plataforma → 403 `ORG_BLOCKED_BY_PLATFORM`.
 
-Matriz de roles de bodega en el ERP (docs-back/05 §3; la plataforma, como arriba):
+Matriz de roles de bodega en el ERP (docs-back/05 §3; la plataforma, como arriba). La fuente es `src/shared/permissions/erp-permissions.ts` (B-17), que `GET /v1/meta/permissions` publica para la app y el ERP; esta tabla la resume:
 
 | Ruta | OWNER | ENOLOGIST | AGRONOMIST | OPERATOR | ACCOUNTANT |
 |---|---|---|---|---|---|

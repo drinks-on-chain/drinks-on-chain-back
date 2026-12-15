@@ -42,14 +42,7 @@ import {
   DossierPreviewDto,
   LotDossierDto,
 } from './dto/dossier.dto';
-
-const MEMBER_ROLES = [
-  'OWNER',
-  'ENOLOGIST',
-  'AGRONOMIST',
-  'OPERATOR',
-  'ACCOUNTANT',
-] as const;
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Expediente del lote y hash canónico (contrato O2 §10). */
 @ApiTags('Lotes (Ola 2)')
@@ -62,7 +55,7 @@ export class DossierController {
   constructor(private readonly dossier: DossierService) {}
 
   @Get(':id/dossier/preview')
-  @Roles(...MEMBER_ROLES)
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Requisitos del cierre del expediente',
     description:
@@ -84,7 +77,7 @@ export class DossierController {
   @Post(':id/dossier/close')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('dossier.close'))
   @ApiOperation({
     summary: 'Cerrar el expediente del lote',
     description:
@@ -114,7 +107,7 @@ export class DossierController {
   }
 
   @Get(':id/dossier')
-  @Roles(...MEMBER_ROLES)
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Expediente del lote',
     description:
@@ -131,7 +124,7 @@ export class DossierController {
   }
 
   @Get(':id/dossier/canonical')
-  @Roles(...MEMBER_ROLES)
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Contenido canónico del expediente',
     description:

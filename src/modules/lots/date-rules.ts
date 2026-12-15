@@ -13,6 +13,16 @@ interface Clock {
   today: string;
 }
 
+/** El instante es futuro, con 5 min de tolerancia. */
+export function isFutureInstant(value: Date, now: Date): boolean {
+  return value.getTime() > now.getTime() + FUTURE_TOLERANCE_MS;
+}
+
+/** El día de calendario (`YYYY-MM-DD`) es posterior a hoy en La Paz (sin tolerancia). */
+export function isFutureDay(day: string, today: string): boolean {
+  return day > today;
+}
+
 /** 422 `TRC_DATE_IN_FUTURE` de un día de calendario posterior a hoy (La Paz). */
 export function futureDay(
   field: string,
@@ -38,7 +48,7 @@ export function assertDayNotFuture(
   day: string,
   clock: Clock,
 ): void {
-  if (day > clock.today) throw futureDay(field, day, clock.today);
+  if (isFutureDay(day, clock.today)) throw futureDay(field, day, clock.today);
 }
 
 /** Un instante no puede ser futuro (5 min de tolerancia, reloj de la base). */
@@ -47,7 +57,7 @@ export function assertInstantNotFuture(
   value: Date,
   clock: Clock,
 ): void {
-  if (value.getTime() > clock.now.getTime() + FUTURE_TOLERANCE_MS) {
+  if (isFutureInstant(value, clock.now)) {
     throw ruleError(
       ErrorCode.TRC_DATE_IN_FUTURE,
       'La fecha no puede ser futura',

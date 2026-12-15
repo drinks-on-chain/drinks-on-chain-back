@@ -38,6 +38,7 @@ import {
   ApiRuleErrors,
 } from './contract-responses';
 import { CreateLotLabAnalysisDto } from './dto/lot-lab-analyses.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Laboratorio del lote con conformidad calculada (contrato O2 §8). */
 @ApiTags('Lotes (Ola 2)')
@@ -52,7 +53,7 @@ export class LotLabAnalysesController {
   @Post(':id/lab-analyses')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('lab.create'))
   @ApiOperation({
     summary: 'Registrar un análisis de laboratorio del lote',
     description:
@@ -88,7 +89,7 @@ export class LotLabAnalysesController {
   }
 
   @Get(':id/lab-analyses')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Análisis de laboratorio del lote',
     description:

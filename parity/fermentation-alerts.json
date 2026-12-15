@@ -1,0 +1,113 @@
+{
+  "rule": "fermentation.alerts",
+  "source": "src/modules/lots/domain/fermentation-alerts.ts",
+  "note": "Solo tanques en `FERMENTING`; las lecturas anuladas no cuentan. Umbrales fijos: 32 °C y 48 h.",
+  "cases": [
+    {
+      "name": "lectura reciente y normal",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "28.50",
+          "recordedAt": "2026-03-15T10:00:00.000Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": []
+      }
+    },
+    {
+      "name": "en el umbral de 32 °C",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "32.00",
+          "recordedAt": "2026-03-15T10:00:00.000Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": []
+      }
+    },
+    {
+      "name": "por encima del umbral",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "32.01",
+          "recordedAt": "2026-03-15T10:00:00.000Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": ["HIGH_TEMPERATURE"]
+      }
+    },
+    {
+      "name": "48 horas exactas sin lectura",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "25.00",
+          "recordedAt": "2026-03-13T14:00:00.000Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": []
+      }
+    },
+    {
+      "name": "un milisegundo más de 48 horas",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "25.00",
+          "recordedAt": "2026-03-13T13:59:59.999Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": ["NO_READING"]
+      }
+    },
+    {
+      "name": "caliente y sin lectura reciente",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": {
+          "temperatureCelsius": "33.00",
+          "recordedAt": "2026-03-12T14:00:00.000Z"
+        },
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": ["HIGH_TEMPERATURE", "NO_READING"]
+      }
+    },
+    {
+      "name": "sin lecturas: cuenta desde el llenado",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": null,
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": ["NO_READING"]
+      }
+    },
+    {
+      "name": "sin lecturas, recién llenado",
+      "input": {
+        "startDate": "2026-03-10T14:00:00.000Z",
+        "lastReading": null,
+        "now": "2026-03-11T14:00:00.000Z"
+      },
+      "expected": {
+        "alerts": []
+      }
+    }
+  ]
+}

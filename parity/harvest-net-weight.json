@@ -1,0 +1,67 @@
+{
+  "rule": "harvest.netWeight",
+  "source": "src/modules/lots/domain/harvest-weight.ts",
+  "note": "`null` = 422 en `grossWeightKg`. El neto se compara con tres decimales, como se guarda.",
+  "cases": [
+    {
+      "name": "bruto mayor que tara",
+      "input": {
+        "grossWeightKg": "1250.500",
+        "tareWeightKg": "50.250"
+      },
+      "expected": {
+        "netWeightKg": "1200.250"
+      }
+    },
+    {
+      "name": "sin error de coma flotante",
+      "input": {
+        "grossWeightKg": "0.300",
+        "tareWeightKg": "0.100"
+      },
+      "expected": {
+        "netWeightKg": "0.200"
+      }
+    },
+    {
+      "name": "tara cero",
+      "input": {
+        "grossWeightKg": "980.000",
+        "tareWeightKg": "0.000"
+      },
+      "expected": {
+        "netWeightKg": "980.000"
+      }
+    },
+    {
+      "name": "un gramo de neto",
+      "input": {
+        "grossWeightKg": "50.001",
+        "tareWeightKg": "50.000"
+      },
+      "expected": {
+        "netWeightKg": "0.001"
+      }
+    },
+    {
+      "name": "bruto igual a tara: se rechaza",
+      "input": {
+        "grossWeightKg": "50.000",
+        "tareWeightKg": "50.000"
+      },
+      "expected": {
+        "netWeightKg": null
+      }
+    },
+    {
+      "name": "bruto menor que tara: se rechaza",
+      "input": {
+        "grossWeightKg": "40.000",
+        "tareWeightKg": "50.000"
+      },
+      "expected": {
+        "netWeightKg": null
+      }
+    }
+  ]
+}

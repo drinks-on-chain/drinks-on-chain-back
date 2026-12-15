@@ -1,0 +1,50 @@
+{
+  "rule": "maturitySample.ranges",
+  "source": "src/modules/lots/domain/maturity.ts",
+  "note": "Muestreo por parcela (B-15): los mismos rangos, con pH y acidez opcionales.",
+  "cases": [
+    {
+      "name": "solo °Bx",
+      "input": {
+        "brixDegrees": "22.40"
+      },
+      "expected": {
+        "invalidFields": []
+      }
+    },
+    {
+      "name": "máximos con peso de 100 bayas",
+      "input": {
+        "brixDegrees": "40.00",
+        "ph": "5.00",
+        "acidityGl": "30.000",
+        "berryWeightG": "1000.00"
+      },
+      "expected": {
+        "invalidFields": []
+      }
+    },
+    {
+      "name": "peso de bayas cero",
+      "input": {
+        "brixDegrees": "22.40",
+        "berryWeightG": "0.00"
+      },
+      "expected": {
+        "invalidFields": ["berryWeightG"]
+      }
+    },
+    {
+      "name": "por encima",
+      "input": {
+        "brixDegrees": "40.01",
+        "ph": "5.01",
+        "acidityGl": "30.001",
+        "berryWeightG": "1000.01"
+      },
+      "expected": {
+        "invalidFields": ["acidityGl", "berryWeightG", "brixDegrees", "ph"]
+      }
+    }
+  ]
+}

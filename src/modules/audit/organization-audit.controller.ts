@@ -22,6 +22,7 @@ import type { Paginated } from '@shared/interfaces/api-response.interface';
 import { AuditQueryService } from './audit-query.service';
 import { OrganizationAuditQueryDto } from './dto/audit-query.dto';
 import { AuditEventDto } from './dto/audit-event.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /**
  * Bitácora de la bodega activa para su dueño (contrato O1 §7, AUD-04): lo que
@@ -43,7 +44,7 @@ import { AuditEventDto } from './dto/audit-event.dto';
 })
 @Audience('STAFF')
 @OrgType('WINERY')
-@Roles('OWNER')
+@Roles(...rolesFor('winery.manage'))
 @Controller('organizations/current/audit')
 export class OrganizationAuditController {
   constructor(private readonly auditQuery: AuditQueryService) {}

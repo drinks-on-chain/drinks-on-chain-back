@@ -38,6 +38,7 @@ import {
   BottlingPreviewDto,
   CreateLotBottlingDto,
 } from './dto/lot-bottling.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Códigos de regla del embotellado (§6.2). */
 const BOTTLING_RULE_CODES = [
@@ -70,7 +71,7 @@ export class LotBottlingController {
   @Post(':id/bottling/preview')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottling.create'))
   @ApiOperation({
     summary: 'Vista previa del embotellado',
     description:
@@ -96,7 +97,7 @@ export class LotBottlingController {
   @Post(':id/bottling')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottling.create'))
   @ApiOperation({
     summary: 'Embotellar el lote',
     description:

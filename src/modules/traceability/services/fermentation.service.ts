@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '@shared/prisma/prisma.service';
 import { AUDIT_TX_OPTIONS, AuditService } from '@shared/audit/audit.service';
 import { AuditAction } from '@shared/audit/audit.actions';
+import { roleCan } from '@shared/permissions/erp-permissions';
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import { ValidationException } from '@shared/exceptions/validation.exception';
 import { AppException } from '@shared/exceptions/app.exception';
@@ -38,7 +39,9 @@ import {
   assertStage,
   decideProductType,
 } from '@modules/lots/chain';
+import { isFutureInstant } from '@modules/lots/date-rules';
 import { laPazDate } from '@modules/lots/domain/dates';
+import { recordedTreatmentTotalG } from '@modules/lots/domain/treatment-total';
 import { TANK_VOLUME_INCLUDE, toTankViews } from '@modules/lots/tank-view';
 import { LOT_RULE_KEYS } from '@modules/lots/domain/lot-rules';
 import {
@@ -63,8 +66,6 @@ import {
   withProvenance,
 } from '@modules/lots/provenance';
 import { occurredAtOf } from '@modules/lots/domain/provenance';
-
-const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class FermentationService {
@@ -163,7 +164,7 @@ export class FermentationService {
       ];
       let lot: LockedLot;
       if (dto.newLot) {
-        if (!['OWNER', 'ENOLOGIST'].includes(user.role ?? '')) {
+        if (!roleCan(user.role, 'lot.write')) {
           throw new AppException(
             403,
             ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
@@ -665,10 +666,9 @@ export class FermentationService {
           additiveName: dto.additiveName,
           additiveSupplier: dto.additiveSupplier,
           dosageAppliedGPerHl: new Prisma.Decimal(dto.dosageAppliedGPerHl),
-          totalAppliedG:
-            dto.totalAppliedG !== undefined
-              ? new Prisma.Decimal(dto.totalAppliedG)
-              : null,
+          totalAppliedG: decimalOrNull(
+            recordedTreatmentTotalG(dto.totalAppliedG),
+          ),
           regulatoryAuthCode: dto.regulatoryAuthCode,
           appliedAt,
           authorizedByMemberId: member.id,
@@ -806,8 +806,12 @@ function mixedLots(lotIds: string[]) {
   );
 }
 
+function decimalOrNull(value: number | null): Prisma.Decimal | null {
+  return value === null ? null : new Prisma.Decimal(value);
+}
+
 function assertNotFuture(field: string, value: Date, clock: DbClock): void {
-  if (value.getTime() > clock.now.getTime() + FUTURE_TOLERANCE_MS) {
+  if (isFutureInstant(value, clock.now)) {
     throw ruleError(
       ErrorCode.TRC_DATE_IN_FUTURE,
       'La fecha no puede ser futura',

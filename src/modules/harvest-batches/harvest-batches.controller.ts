@@ -46,15 +46,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
-
-const READERS = [
-  'OWNER',
-  'ENOLOGIST',
-  'AGRONOMIST',
-  'OPERATOR',
-  'ACCOUNTANT',
-] as const;
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Vendimia y Pesaje')
 @ApiBearerAuth()
@@ -68,7 +60,7 @@ export class HarvestBatchesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.harvestBatchCreate)
+  @Roles(...rolesFor('harvest.create'))
   @ApiOperation({
     summary: 'Registrar ingreso y pesaje de uva en vendimia',
     description:
@@ -110,7 +102,7 @@ export class HarvestBatchesController {
   }
 
   @Get()
-  @Roles(...READERS)
+  @Roles(...rolesFor('harvest.read'))
   @ApiOperation({
     summary: 'Listar lotes de vendimia',
     description:
@@ -127,7 +119,7 @@ export class HarvestBatchesController {
   }
 
   @Get(':id')
-  @Roles(...READERS)
+  @Roles(...rolesFor('harvest.read'))
   @ApiOperation({
     summary: 'Obtener detalle de un lote de vendimia',
     description:
@@ -149,7 +141,7 @@ export class HarvestBatchesController {
   @Post(':id/phyto-decisions')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.phytoDecisionCreate)
+  @Roles(...rolesFor('harvest.phyto'))
   @ApiOperation({
     summary: 'Registrar un dictamen fitosanitario',
     description:
@@ -184,7 +176,7 @@ export class HarvestBatchesController {
   }
 
   @Get(':id/phyto-decisions')
-  @Roles(...READERS)
+  @Roles(...rolesFor('harvest.read'))
   @ApiOperation({
     summary: 'Historial de dictámenes fitosanitarios del pesaje',
   })
@@ -202,7 +194,7 @@ export class HarvestBatchesController {
   @Post(':id/maturity-analyses')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.maturityAnalysisCreate)
+  @Roles(...rolesFor('harvest.maturity'))
   @ApiOperation({
     summary: 'Registrar un análisis de madurez',
     description:
@@ -238,7 +230,7 @@ export class HarvestBatchesController {
   }
 
   @Get(':id/maturity-analyses')
-  @Roles(...READERS)
+  @Roles(...rolesFor('harvest.read'))
   @ApiOperation({ summary: 'Análisis de madurez del pesaje' })
   @ApiPaginatedResponse(MaturityAnalysisResponseDto, {
     description: 'Análisis por fecha de medición',

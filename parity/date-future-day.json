@@ -1,0 +1,57 @@
+{
+  "rule": "date.futureDay",
+  "source": "src/modules/lots/date-rules.ts",
+  "note": "Para fechas sin hora (pesaje con solo `intakeDate`). «Hoy» es el día en La Paz y no hay tolerancia.",
+  "cases": [
+    {
+      "name": "hoy",
+      "input": {
+        "day": "2026-03-15",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": false
+      }
+    },
+    {
+      "name": "mañana",
+      "input": {
+        "day": "2026-03-16",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": true
+      }
+    },
+    {
+      "name": "ya es día 16 en UTC, pero aún 15 en La Paz",
+      "input": {
+        "day": "2026-03-16",
+        "now": "2026-03-16T03:59:59.999Z"
+      },
+      "expected": {
+        "future": true
+      }
+    },
+    {
+      "name": "medianoche de La Paz: el 16 ya es hoy",
+      "input": {
+        "day": "2026-03-16",
+        "now": "2026-03-16T04:00:00.000Z"
+      },
+      "expected": {
+        "future": false
+      }
+    },
+    {
+      "name": "sin la tolerancia de 5 minutos: dos minutos antes de medianoche",
+      "input": {
+        "day": "2026-03-16",
+        "now": "2026-03-15T23:58:00-04:00"
+      },
+      "expected": {
+        "future": true
+      }
+    }
+  ]
+}

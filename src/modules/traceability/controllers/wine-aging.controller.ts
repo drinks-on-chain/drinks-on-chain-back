@@ -34,6 +34,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Crianza en Madera y Guarda (Vino)')
 @ApiBearerAuth()
@@ -47,7 +48,7 @@ export class WineAgingController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('aging.create'))
   @ApiOperation({
     summary: 'Iniciar lote de crianza en barricas',
     description:
@@ -79,7 +80,7 @@ export class WineAgingController {
   }
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('aging.read'))
   @ApiOperation({
     summary: 'Listar lotes de crianza',
     description: 'Obtiene el listado de barricas y lotes en guarda.',
@@ -95,7 +96,7 @@ export class WineAgingController {
   }
 
   @Get(':id')
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('aging.read'))
   @ApiOperation({
     summary: 'Obtener detalle de lote de crianza',
     description:

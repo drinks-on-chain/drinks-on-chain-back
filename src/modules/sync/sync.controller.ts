@@ -28,6 +28,7 @@ import { TenantId } from '@shared/decorators/tenant-id.decorator';
 import { SyncPullQueryDto, SyncPullResponseDto } from './dto/sync-pull.dto';
 import { SyncPullService } from './sync-pull.service';
 import {
+  SYNC_PUSH_ACTIONS,
   SYNC_PUSH_BODY_DTOS,
   SYNC_PUSH_MAX_OPERATIONS,
   SyncPushDto,
@@ -35,13 +36,12 @@ import {
 } from './dto/sync-push.dto';
 import { SyncPushService } from './sync-push.service';
 import { Idempotent } from '@shared/idempotency/idempotent.decorator';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
-import type { MembershipRole } from '@modules/organizations/organization.constants';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Quien puede hacer al menos una de las altas del envío en lote. */
 const PUSH_ROLES = [
-  ...new Set(Object.values(CAPTURE_ROLES).flat()),
-] as MembershipRole[];
+  ...new Set(Object.values(SYNC_PUSH_ACTIONS).flatMap((a) => rolesFor(a))),
+];
 
 /** Descarga incremental (B-02) y envío en lote (B-11) de la app móvil. */
 @ApiTags('Sync')

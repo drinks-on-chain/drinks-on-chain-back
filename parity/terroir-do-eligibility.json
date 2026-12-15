@@ -1,0 +1,151 @@
+{
+  "rule": "terroir.doEligibility",
+  "source": "src/modules/lots/domain/do-evaluation.ts",
+  "note": "`rules` sale de `Lot.rules` o de los valores efectivos de la bodega. Mínimos legales: 1600 msnm y Moscatel de Alejandría.",
+  "cases": [
+    {
+      "name": "cumple altitud y cepa",
+      "input": {
+        "altitudeMasl": "2350.00",
+        "varietyName": "Moscatel de Alejandría",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE",
+        "failed": []
+      }
+    },
+    {
+      "name": "altitud en el mínimo",
+      "input": {
+        "altitudeMasl": "1600.00",
+        "varietyName": "Moscatel de Alejandría",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE",
+        "failed": []
+      }
+    },
+    {
+      "name": "un centímetro por debajo",
+      "input": {
+        "altitudeMasl": "1599.99",
+        "varietyName": "Moscatel de Alejandría",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "NOT_ELIGIBLE",
+        "failed": ["ALTITUDE"]
+      }
+    },
+    {
+      "name": "cepa sin tilde, en mayúsculas y con espacios de más",
+      "input": {
+        "altitudeMasl": "1800.00",
+        "varietyName": "  MOSCATEL  de alejandria ",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE",
+        "failed": []
+      }
+    },
+    {
+      "name": "los sinónimos de la cepa no se aceptan",
+      "input": {
+        "altitudeMasl": "1800.00",
+        "varietyName": "Moscatel",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "NOT_ELIGIBLE",
+        "failed": ["VARIETY"]
+      }
+    },
+    {
+      "name": "otra cepa y baja altitud",
+      "input": {
+        "altitudeMasl": "1200.00",
+        "varietyName": "Tannat",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": []
+        }
+      },
+      "expected": {
+        "status": "NOT_ELIGIBLE",
+        "failed": ["ALTITUDE", "VARIETY"]
+      }
+    },
+    {
+      "name": "mínimo rebajado con excepción legal autorizada",
+      "input": {
+        "altitudeMasl": "1550.00",
+        "varietyName": "Moscatel de Alejandría",
+        "rules": {
+          "minAltitudeMasl": "1500.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": ["trazabilidad.singani.altitudMinimaMsnm"]
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE_BY_EXCEPTION",
+        "failed": []
+      }
+    },
+    {
+      "name": "con la excepción, pero sobre el mínimo legal",
+      "input": {
+        "altitudeMasl": "1700.00",
+        "varietyName": "Moscatel de Alejandría",
+        "rules": {
+          "minAltitudeMasl": "1500.00",
+          "requiredVarieties": ["Moscatel de Alejandría"],
+          "legalExceptions": ["trazabilidad.singani.altitudMinimaMsnm"]
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE",
+        "failed": []
+      }
+    },
+    {
+      "name": "cepa admitida por excepción",
+      "input": {
+        "altitudeMasl": "1800.00",
+        "varietyName": "Tannat",
+        "rules": {
+          "minAltitudeMasl": "1600.00",
+          "requiredVarieties": ["Moscatel de Alejandría", "Tannat"],
+          "legalExceptions": ["trazabilidad.singani.variedadesExigidas"]
+        }
+      },
+      "expected": {
+        "status": "ELIGIBLE_BY_EXCEPTION",
+        "failed": []
+      }
+    }
+  ]
+}

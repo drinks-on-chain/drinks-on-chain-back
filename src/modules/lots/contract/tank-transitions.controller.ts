@@ -37,6 +37,7 @@ import {
   CompleteFermentationTankDto,
   StartFermentationTankDto,
 } from './dto/stage-actions.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const TANK_NOT_FOUND = ['NOT_FOUND (tanque inexistente o de otra bodega)'];
 const TRANSITION_CONFLICT = [
@@ -61,7 +62,7 @@ export class TankTransitionsController {
   @Post(':id/start')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('tank.create'))
   @ApiOperation({
     summary: 'Iniciar la fermentación',
     description:
@@ -84,7 +85,7 @@ export class TankTransitionsController {
   @Post(':id/complete')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('tank.create'))
   @ApiOperation({
     summary: 'Completar la fermentación y decidir el destino',
     description:
@@ -116,7 +117,7 @@ export class TankTransitionsController {
   @Post(':id/clean')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('tank.create'))
   @ApiOperation({
     summary: 'Limpiar el tanque',
     description:

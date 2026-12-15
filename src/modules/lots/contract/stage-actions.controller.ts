@@ -38,6 +38,7 @@ import {
   DiscardProductionBatchDto,
   DiscardWineAgingDto,
 } from './dto/stage-actions.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Acciones sobre la crianza del vino (contrato O2 §5.1). */
 @ApiTags('Crianza en Madera y Guarda (Vino)')
@@ -52,7 +53,7 @@ export class WineAgingActionsController {
   @Post(':id/discard')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('aging.create'))
   @ApiOperation({
     summary: 'Descartar una crianza',
     description:
@@ -89,7 +90,7 @@ export class ProductionActionsController {
   @Post(':id/close')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('distillation.create'))
   @ApiOperation({
     summary: 'Cerrar una destilación con sus cortes',
     description:
@@ -126,7 +127,7 @@ export class ProductionActionsController {
   @Post(':id/discard')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('distillation.create'))
   @ApiOperation({
     summary: 'Descartar una destilación',
     description:

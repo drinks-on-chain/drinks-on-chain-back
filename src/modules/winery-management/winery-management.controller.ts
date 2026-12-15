@@ -39,7 +39,6 @@ import {
 } from '@modules/auth/decorators/authorization.decorators';
 import { Public } from '@modules/auth/decorators/public.decorator';
 import { platformRolesWith } from '@modules/platform-users/permissions';
-import { ROLES_BY_ORGANIZATION_TYPE } from '@modules/organizations/organization.constants';
 import {
   CreatePlatformWineryDto,
   PublicWineryProfileDto,
@@ -53,6 +52,7 @@ import {
   WineryWithInvitationDto,
 } from './dto/winery.dto';
 import { WineryManagementService } from './winery-management.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Directorio y ficha: todo el personal de plataforma. */
 const READERS = platformRolesWith('applications', 'FULL', 'READ');
@@ -284,7 +284,7 @@ export class CurrentOrganizationController {
   }
 
   @Get()
-  @Roles(...ROLES_BY_ORGANIZATION_TYPE.WINERY)
+  @Roles(...rolesFor('winery.read'))
   @RequireActiveOrg({ allow: ['SUSPENDED'] })
   @ApiOperation({
     summary: 'Perfil de mi bodega',
@@ -302,7 +302,7 @@ export class CurrentOrganizationController {
   }
 
   @Patch()
-  @Roles('OWNER')
+  @Roles(...rolesFor('winery.manage'))
   @RequireActiveOrg()
   @ApiOperation({
     summary: 'Editar el perfil de mi bodega (dueño)',

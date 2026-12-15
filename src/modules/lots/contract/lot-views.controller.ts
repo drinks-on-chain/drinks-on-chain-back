@@ -22,6 +22,7 @@ import {
   LotGraphDto,
   LotTimelineDto,
 } from './dto/lot-views.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Vistas del lote (contrato O2 §11.1 y §11.3). Lectura: miembros y plataforma. */
 @ApiTags('Lotes (Ola 2)')
@@ -33,7 +34,7 @@ export class LotViewsController {
   constructor(private readonly views: LotViewsService) {}
 
   @Get(':id/timeline')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Línea de tiempo del lote',
     description:
@@ -52,7 +53,7 @@ export class LotViewsController {
 
   @Get(':id/balance')
   // OPERATOR solo tiene la lectura mínima (lista, ficha, línea de tiempo; §14)
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.balance.read'))
   @ApiOperation({
     summary: 'Balance kilos → litros → botellas',
     description:

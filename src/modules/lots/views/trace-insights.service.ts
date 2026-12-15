@@ -6,6 +6,10 @@ import { ErrorCode } from '@shared/exceptions/error-codes';
 import { ValidationException } from '@shared/exceptions/validation.exception';
 import { LOT_STAGES } from '../dto/lot.dto';
 import { dateOnly } from '../domain/dates';
+import {
+  FermentationAlertKind,
+  fermentationAlertKinds,
+} from '../domain/fermentation-alerts';
 import type { LotLock } from '../domain/locks';
 import {
   computeLotBalance,
@@ -34,9 +38,6 @@ import {
 import { dbClock } from '../trace-db';
 import { balanceInputOf, LOT_FIGURES_INCLUDE } from './lot-chain';
 
-/** Umbrales de las alertas de fermentación (S-18). */
-export const FERMENTATION_MAX_TEMPERATURE_C = 32;
-export const FERMENTATION_READING_GAP_HOURS = 48;
 /** Candados que se liberan pronto (§11.2). */
 export const LOCK_DUE_SOON_DAYS = 14;
 /** Máximo de filas del reporte de producción (§11.4). */
@@ -56,7 +57,7 @@ export interface TraceDashboardView {
     tankId: string;
     tankCode: string;
     lotId: string;
-    kind: 'HIGH_TEMPERATURE' | 'NO_READING';
+    kind: FermentationAlertKind;
     value: number | null;
     lastReadingAt: string | null;
   }[];
@@ -369,7 +370,6 @@ export class TraceInsightsService {
         .map((h) => h.wineryId),
     );
 
-    const gapMs = FERMENTATION_READING_GAP_HOURS * 3_600_000;
     const fermentationAlerts: TraceDashboardView['fermentationAlerts'] = [];
     for (const tank of tanks) {
       if (!tank.lotId) continue;
@@ -381,16 +381,15 @@ export class TraceInsightsService {
         value: num(last?.temperatureCelsius),
         lastReadingAt: last ? last.recordedAt.toISOString() : null,
       };
-      if (
-        last &&
-        last.temperatureCelsius.toNumber() > FERMENTATION_MAX_TEMPERATURE_C
-      ) {
-        fermentationAlerts.push({ ...base, kind: 'HIGH_TEMPERATURE' });
-      }
-      const since = last?.recordedAt ?? tank.startDate;
-      if (now.getTime() - since.getTime() > gapMs) {
-        fermentationAlerts.push({ ...base, kind: 'NO_READING' });
-      }
+      const kinds = fermentationAlertKinds({
+        startDate: tank.startDate,
+        lastReading: last && {
+          temperatureCelsius: last.temperatureCelsius.toNumber(),
+          recordedAt: last.recordedAt,
+        },
+        now,
+      });
+      for (const kind of kinds) fermentationAlerts.push({ ...base, kind });
     }
 
     const summaries = bottledLots.map((lot) => ({

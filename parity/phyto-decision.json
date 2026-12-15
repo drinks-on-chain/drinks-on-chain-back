@@ -1,0 +1,147 @@
+{
+  "rule": "phyto.decision",
+  "source": "src/modules/lots/domain/phyto-decision.ts",
+  "note": "`quarantines`: cuarentenas vigentes (sin anuladas). El tope es el ajuste `trazabilidad.fitosanitario.maxCuarentenasSeguidas`. También: src/modules/lots/domain/phyto-quarantine.ts.",
+  "cases": [
+    {
+      "name": "aprobar un pesaje pendiente",
+      "input": {
+        "current": "PENDING_INSPECTION",
+        "decision": "APPROVED",
+        "inTank": false,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": false
+      }
+    },
+    {
+      "name": "rechazar exige motivo",
+      "input": {
+        "current": "PENDING_INSPECTION",
+        "decision": "REJECTED",
+        "inTank": false,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "poner en cuarentena exige motivo",
+      "input": {
+        "current": "PENDING_INSPECTION",
+        "decision": "QUARANTINE",
+        "inTank": false,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "levantar la cuarentena exige motivo",
+      "input": {
+        "current": "QUARANTINE",
+        "decision": "APPROVED",
+        "inTank": false,
+        "quarantines": 1,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "aprobado es final",
+      "input": {
+        "current": "APPROVED",
+        "decision": "REJECTED",
+        "inTank": false,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": "TRC_PHYTO_DECISION_FINAL",
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "rechazado es final",
+      "input": {
+        "current": "REJECTED",
+        "decision": "APPROVED",
+        "inTank": false,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": "TRC_PHYTO_DECISION_FINAL",
+        "reasonRequired": false
+      }
+    },
+    {
+      "name": "la uva ya entró a un tanque",
+      "input": {
+        "current": "PENDING_INSPECTION",
+        "decision": "APPROVED",
+        "inTank": true,
+        "quarantines": 0,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": "TRC_PHYTO_DECISION_FINAL",
+        "reasonRequired": false
+      }
+    },
+    {
+      "name": "última cuarentena antes del tope",
+      "input": {
+        "current": "QUARANTINE",
+        "decision": "QUARANTINE",
+        "inTank": false,
+        "quarantines": 4,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "cuarentena con el tope alcanzado",
+      "input": {
+        "current": "QUARANTINE",
+        "decision": "QUARANTINE",
+        "inTank": false,
+        "quarantines": 5,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": "TRC_PHYTO_QUARANTINE_LIMIT",
+        "reasonRequired": true
+      }
+    },
+    {
+      "name": "con el tope alcanzado aún se rechaza",
+      "input": {
+        "current": "QUARANTINE",
+        "decision": "REJECTED",
+        "inTank": false,
+        "quarantines": 5,
+        "quarantineLimit": 5
+      },
+      "expected": {
+        "blockedBy": null,
+        "reasonRequired": true
+      }
+    }
+  ]
+}

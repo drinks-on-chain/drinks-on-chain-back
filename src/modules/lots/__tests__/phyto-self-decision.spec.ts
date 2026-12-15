@@ -4,7 +4,7 @@ import {
   phytoSelfDecision,
   PhytoSelfDecisionInput,
 } from '../domain/phyto-self-decision';
-import { CAPTURE_ROLES } from '../domain/capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const WEIGHER = '0193b0a0-0000-7000-8000-000000000001';
 const OTHER = '0193b0a0-0000-7000-8000-000000000002';
@@ -69,7 +69,7 @@ describe('separación pesaje / dictamen (B-16)', () => {
   });
 
   it('los inspectores son los roles que dictaminan', () => {
-    expect(PHYTO_INSPECTOR_ROLES).toBe(CAPTURE_ROLES.phytoDecisionCreate);
+    expect(PHYTO_INSPECTOR_ROLES).toBe(rolesFor('harvest.phyto'));
     expect([...PHYTO_INSPECTOR_ROLES].sort()).toEqual([
       'AGRONOMIST',
       'ENOLOGIST',

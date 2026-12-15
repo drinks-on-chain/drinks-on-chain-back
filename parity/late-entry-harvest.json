@@ -1,0 +1,37 @@
+{
+  "rule": "lateEntry.harvest",
+  "source": "src/modules/lots/domain/late-entry.ts",
+  "note": "Marca `lateEntry` del pesaje: se cuentan días de calendario en La Paz, no instantes.",
+  "cases": [
+    {
+      "name": "siete días de calendario",
+      "input": {
+        "intakeDay": "2026-09-24",
+        "recordedAt": "2026-10-01T23:59:59-04:00"
+      },
+      "expected": {
+        "late": false
+      }
+    },
+    {
+      "name": "ocho días de calendario, recién pasada la medianoche de La Paz",
+      "input": {
+        "intakeDay": "2026-09-24",
+        "recordedAt": "2026-10-02T00:00:00-04:00"
+      },
+      "expected": {
+        "late": true
+      }
+    },
+    {
+      "name": "en UTC ya es el octavo día, en La Paz no",
+      "input": {
+        "intakeDay": "2026-09-24",
+        "recordedAt": "2026-10-02T03:59:59.000Z"
+      },
+      "expected": {
+        "late": false
+      }
+    }
+  ]
+}

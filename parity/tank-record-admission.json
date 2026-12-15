@@ -1,0 +1,173 @@
+{
+  "rule": "tank.recordAdmission",
+  "source": "src/modules/lots/domain/tank-transitions.ts",
+  "note": "Lecturas y tratamientos (B-03). `admitted: false` = 409 TRC_TANK_NOT_ACTIVE.",
+  "cases": [
+    {
+      "name": "llenándose",
+      "input": {
+        "tank": {
+          "status": "FILLING",
+          "endDate": null,
+          "transitionLog": []
+        },
+        "occurredAt": "2026-03-15T18:00:00.000Z"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "fermentando",
+      "input": {
+        "tank": {
+          "status": "FERMENTING",
+          "endDate": null,
+          "transitionLog": []
+        },
+        "occurredAt": "2026-03-15T18:00:00.000Z"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "terminado, aún sin trasladar",
+      "input": {
+        "tank": {
+          "status": "COMPLETED",
+          "endDate": null,
+          "transitionLog": []
+        },
+        "occurredAt": "2026-03-15T18:00:00.000Z"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "trasladado: hecho anterior a la salida",
+      "input": {
+        "tank": {
+          "status": "TRANSFERRED",
+          "endDate": null,
+          "transitionLog": [
+            {
+              "status": "COMPLETED",
+              "at": "2026-03-14T12:00:00.000Z"
+            },
+            {
+              "status": "TRANSFERRED",
+              "at": "2026-03-15T18:00:00.000Z"
+            }
+          ]
+        },
+        "occurredAt": "2026-03-15T17:59:59.999Z"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "trasladado: en el instante de la salida",
+      "input": {
+        "tank": {
+          "status": "TRANSFERRED",
+          "endDate": null,
+          "transitionLog": [
+            {
+              "status": "COMPLETED",
+              "at": "2026-03-14T12:00:00.000Z"
+            },
+            {
+              "status": "TRANSFERRED",
+              "at": "2026-03-15T18:00:00.000Z"
+            }
+          ]
+        },
+        "occurredAt": "2026-03-15T14:00:00-04:00"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "trasladado: hecho posterior a la salida",
+      "input": {
+        "tank": {
+          "status": "TRANSFERRED",
+          "endDate": null,
+          "transitionLog": [
+            {
+              "status": "COMPLETED",
+              "at": "2026-03-14T12:00:00.000Z"
+            },
+            {
+              "status": "TRANSFERRED",
+              "at": "2026-03-15T18:00:00.000Z"
+            }
+          ]
+        },
+        "occurredAt": "2026-03-15T18:00:00.001Z"
+      },
+      "expected": {
+        "admitted": false
+      }
+    },
+    {
+      "name": "limpio: cuenta el traslado, no la limpieza",
+      "input": {
+        "tank": {
+          "status": "CLEANED",
+          "endDate": null,
+          "transitionLog": [
+            {
+              "status": "COMPLETED",
+              "at": "2026-03-14T12:00:00.000Z"
+            },
+            {
+              "status": "TRANSFERRED",
+              "at": "2026-03-15T18:00:00.000Z"
+            },
+            {
+              "status": "CLEANED",
+              "at": "2026-03-16T12:00:00.000Z"
+            }
+          ]
+        },
+        "occurredAt": "2026-03-16T10:00:00.000Z"
+      },
+      "expected": {
+        "admitted": false
+      }
+    },
+    {
+      "name": "cerrado sin historial: usa la fecha de fin",
+      "input": {
+        "tank": {
+          "status": "TRANSFERRED",
+          "endDate": "2026-03-15T18:00:00.000Z",
+          "transitionLog": []
+        },
+        "occurredAt": "2026-03-15T12:00:00.000Z"
+      },
+      "expected": {
+        "admitted": true
+      }
+    },
+    {
+      "name": "cerrado sin fecha de salida conocida",
+      "input": {
+        "tank": {
+          "status": "TRANSFERRED",
+          "endDate": null,
+          "transitionLog": []
+        },
+        "occurredAt": "2026-03-01T12:00:00.000Z"
+      },
+      "expected": {
+        "admitted": false
+      }
+    }
+  ]
+}

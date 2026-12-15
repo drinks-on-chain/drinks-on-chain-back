@@ -55,6 +55,7 @@ import {
   TeamDeviceDto,
 } from './dto/devices.dto';
 import { DevicesService } from './devices.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const DEVICE_HEADER_DOC = {
   name: 'X-Device-Id',
@@ -168,7 +169,7 @@ export class TeamDevicesController {
   constructor(private readonly devices: DevicesService) {}
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('device.read'))
   @ApiOperation({
     summary: 'Dispositivos del equipo',
     description:
@@ -187,7 +188,7 @@ export class TeamDevicesController {
   @Post(':id/revoke')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER')
+  @Roles(...rolesFor('device.manage'))
   @ApiOperation({
     summary: 'Revocar el acceso de un dispositivo a la bodega',
     description:

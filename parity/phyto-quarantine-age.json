@@ -1,0 +1,43 @@
+{
+  "rule": "phyto.quarantineAge",
+  "source": "src/modules/lots/domain/phyto-quarantine.ts",
+  "note": "`since`: la primera cuarentena vigente; repetirla no reinicia el plazo.",
+  "cases": [
+    {
+      "name": "sin cuarentena",
+      "input": {
+        "since": null,
+        "now": "2026-03-15T14:00:00.000Z",
+        "alertHours": 24
+      },
+      "expected": {
+        "hours": null,
+        "overdue": false
+      }
+    },
+    {
+      "name": "un milisegundo antes del plazo",
+      "input": {
+        "since": "2026-03-14T14:00:00.001Z",
+        "now": "2026-03-15T14:00:00.000Z",
+        "alertHours": 24
+      },
+      "expected": {
+        "hours": 23,
+        "overdue": false
+      }
+    },
+    {
+      "name": "en el plazo exacto ya avisa",
+      "input": {
+        "since": "2026-03-14T14:00:00.000Z",
+        "now": "2026-03-15T14:00:00.000Z",
+        "alertHours": 24
+      },
+      "expected": {
+        "hours": 24,
+        "overdue": true
+      }
+    }
+  ]
+}

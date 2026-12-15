@@ -47,7 +47,7 @@ import {
   CreateTerroirCorrectionDto,
   MaturitySampleCorrectionDto,
 } from './dto/corrections.dto';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Correcciones compensatorias de los registros del lote (contrato O2 §9). */
 @ApiTags('Lotes (Ola 2)')
@@ -63,7 +63,7 @@ export class CorrectionsController {
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
   // S-17: además, el servidor exige el rol que puede crear el registro corregido
-  @Roles(...CAPTURE_ROLES.lotCorrectionCreate)
+  @Roles(...rolesFor('correction.lot'))
   @ApiOperation({
     summary: 'Registrar una corrección compensatoria',
     description:
@@ -113,7 +113,7 @@ export class CorrectionsController {
   }
 
   @Get(':id/corrections')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Correcciones del lote',
     description:
@@ -145,7 +145,7 @@ export class TerroirCorrectionsController {
   @Post(':id/corrections')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.terroirCorrectionCreate)
+  @Roles(...rolesFor('correction.terroir'))
   @ApiOperation({
     summary: 'Corregir una parcela usada',
     description:
@@ -190,7 +190,7 @@ export class MaturitySampleCorrectionsController {
   @Post(':id/corrections')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.maturitySampleCreate)
+  @Roles(...rolesFor('correction.maturitySample'))
   @ApiOperation({
     summary: 'Corregir o anular un muestreo de madurez',
     description:

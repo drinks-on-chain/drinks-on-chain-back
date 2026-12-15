@@ -3,7 +3,6 @@ import { ApiResponse, getSchemaPath } from '@nestjs/swagger';
 import { ApiErrorResponseDto } from '@shared/dto/api-error-response.dto';
 import { AppException } from '@shared/exceptions/app.exception';
 import { ErrorCode } from '@shared/exceptions/error-codes';
-import type { MembershipRole } from '@modules/organizations/organization.constants';
 
 /**
  * Apertura de la Ola 3 (contrato O3 §12.1): las rutas de la cadena y la
@@ -75,20 +74,3 @@ export const ApiRuleErrors = (codes: readonly string[] = []) =>
     'VALIDATION_ERROR',
     ...codes,
   ]);
-
-/** Miembros de una bodega que leen su tokenización (§10). */
-export const WINERY_TOKENIZATION_READERS: MembershipRole[] = [
-  'OWNER',
-  'ENOLOGIST',
-  'ACCOUNTANT',
-];
-/** Todos los miembros de la bodega (cuenta de la bodega, ORG-12). */
-export const WINERY_MEMBERS: MembershipRole[] = [
-  'OWNER',
-  'ENOLOGIST',
-  'AGRONOMIST',
-  'OPERATOR',
-  'ACCOUNTANT',
-];
-/** Lista de NFT y cierre con faltante en el ERP. */
-export const WINERY_TOKEN_READERS: MembershipRole[] = ['OWNER', 'ACCOUNTANT'];

@@ -28,6 +28,7 @@ import {
   ProductionReportQueryDto,
   TraceDashboardDto,
 } from './dto/traceability-insights.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const REPORT_CSV_HEADER = PRODUCTION_REPORT_COLUMNS.join(',');
 
@@ -42,7 +43,7 @@ export class TraceabilityInsightsController {
 
   @Get('dashboard')
   // OPERATOR solo tiene la lectura mínima (lista, ficha, línea de tiempo; §14)
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('dashboard.read'))
   @ApiOperation({
     summary: 'Panel de la trazabilidad de la bodega',
     description:
@@ -65,7 +66,7 @@ export class TraceabilityInsightsController {
   }
 
   @Get('reports/production')
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('reports.read'))
   @ApiOperation({
     summary: 'Reporte de producción',
     description:

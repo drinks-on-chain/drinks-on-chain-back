@@ -24,6 +24,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Fraccionamiento y Embotellado')
 @ApiBearerAuth()
@@ -39,7 +40,7 @@ export class BottlingController {
   constructor(private readonly bottlingService: BottlingService) {}
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('bottling.read'))
   @ApiOperation({
     summary: 'Listar lotes embotellados',
     description:
@@ -56,7 +57,7 @@ export class BottlingController {
   }
 
   @Get(':id')
-  @Roles('OWNER', 'ENOLOGIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('bottling.read'))
   @ApiOperation({
     summary: 'Obtener detalle de lote embotellado',
     description:

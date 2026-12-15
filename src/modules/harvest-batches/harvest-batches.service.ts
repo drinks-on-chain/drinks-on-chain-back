@@ -15,6 +15,7 @@ import {
 import type { Paginated } from '@shared/interfaces/api-response.interface';
 import { ValidationException } from '@shared/exceptions/validation.exception';
 import { AppException } from '@shared/exceptions/app.exception';
+import { roleCan } from '@shared/permissions/erp-permissions';
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import { AUDIT_TX_OPTIONS, AuditService } from '@shared/audit/audit.service';
 import { AuditAction } from '@shared/audit/audit.actions';
@@ -39,16 +40,16 @@ import {
   doViolations,
   evaluateDo,
 } from '@modules/lots/domain/do-evaluation';
-import {
-  calendarDay,
-  daysBetween,
-  laPazDate,
-} from '@modules/lots/domain/dates';
+import { calendarDay, dateOnly, laPazDate } from '@modules/lots/domain/dates';
 import {
   ruleError,
   stateError,
   violation,
 } from '@modules/lots/domain/trace-errors';
+import { harvestNetKg } from '@modules/lots/domain/harvest-weight';
+import { isLateHarvestEntry } from '@modules/lots/domain/late-entry';
+import { phytoDecisionFinalViolation } from '@modules/lots/domain/phyto-decision';
+import { isFutureDay, isFutureInstant } from '@modules/lots/date-rules';
 import type { LotStage } from '@modules/lots/domain/lot-stage';
 import { assertWineryFile, signedFileUrl } from '@modules/lots/trace-files';
 import {
@@ -87,10 +88,6 @@ import { checkPhytoSelfDecision } from './phyto-self-decision.check';
 
 /** Etapas del lote que aún admiten pesajes (§3.2). */
 const HARVEST_STAGES: readonly LotStage[] = ['ORIGIN', 'HARVEST', 'FERMENTING'];
-/** Tolerancia de los instantes futuros (§0). */
-const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
-/** Registro tardío: más de 7 días entre el hecho y el registro (S-9). */
-const LATE_ENTRY_DAYS = 7;
 
 export const HARVEST_INCLUDE = {
   terroir: true,
@@ -189,21 +186,21 @@ export class HarvestBatchesService {
         { field: 'newLot', message: 'Indica lotId o newLot, no ambos' },
       ]);
     }
-    if (dto.newLot && !['OWNER', 'ENOLOGIST'].includes(user.role ?? '')) {
+    if (dto.newLot && !roleCan(user.role, 'lot.write')) {
       throw new AppException(
         403,
         ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
         'Solo la dirección y la enología crean lotes (newLot)',
       );
     }
-    if (dto.grossWeightKg <= dto.tareWeightKg) {
+    const netWeight = harvestNetKg(dto.grossWeightKg, dto.tareWeightKg);
+    if (netWeight === null) {
       throw ValidationException.forField(
         'grossWeightKg',
         'El peso bruto debe ser estrictamente mayor al peso tara',
       );
     }
     const maturity: Maturity | null = dto.maturity ?? null;
-    const netWeight = dto.grossWeightKg - dto.tareWeightKg;
     const intake = intakeOf(dto);
     // Procedencia (B-14): no capturado antes del pesaje
     const provenance = captureProvenance(
@@ -217,7 +214,7 @@ export class HarvestBatchesService {
       if (intake.at) {
         // Con hora: instante no futuro (5 min de tolerancia, B-06)
         assertNotFuture('intakeAt', intake.at, clock);
-      } else if (intakeDay > clock.today) {
+      } else if (isFutureDay(intakeDay, clock.today)) {
         throw futureDate('intakeDate', intakeDay, clock.today);
       }
       if (maturity?.measuredAt) {
@@ -632,18 +629,14 @@ export class HarvestBatchesService {
       const current = harvest.phytosanitaryStatus;
       const inTank =
         harvest._count.fermentationTanks > 0 || harvest._count.tankInputs > 0;
-      if (current === 'APPROVED' || current === 'REJECTED' || inTank) {
+      const final = phytoDecisionFinalViolation({ current, inTank });
+      if (final) {
         throw stateError(
           ErrorCode.TRC_PHYTO_DECISION_FINAL,
           inTank
             ? 'La uva ya entró a un tanque: el dictamen no se puede cambiar'
             : `El dictamen ${current} es final`,
-          [
-            violation(ErrorCode.TRC_PHYTO_DECISION_FINAL, 'Dictamen final', {
-              field: 'decision',
-              meta: { status: current, inTank },
-            }),
-          ],
+          [final],
         );
       }
       // Levantar una cuarentena exige motivo, como ponerla (D-6)
@@ -1153,11 +1146,7 @@ export function toHarvestView(
       Math.round((row.netWeightKg.toNumber() - used) * 1000) / 1000,
     ),
     doEvaluation,
-    lateEntry:
-      daysBetween(
-        row.intakeDate.toISOString().slice(0, 10),
-        laPazDate(row.createdAt),
-      ) > LATE_ENTRY_DAYS,
+    lateEntry: isLateHarvestEntry(dateOnly(row.intakeDate), row.createdAt),
   };
 }
 
@@ -1210,7 +1199,7 @@ export function assertNotFuture(
   value: Date,
   clock: DbClock,
 ): void {
-  if (value.getTime() > clock.now.getTime() + FUTURE_TOLERANCE_MS) {
+  if (isFutureInstant(value, clock.now)) {
     throw futureDate(field, value.toISOString(), clock.now.toISOString());
   }
 }

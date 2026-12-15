@@ -41,14 +41,7 @@ import {
   QueryLotsDto,
   UpdateLotDto,
 } from './dto/lot.dto';
-
-const LOT_READERS = [
-  'OWNER',
-  'ENOLOGIST',
-  'AGRONOMIST',
-  'OPERATOR',
-  'ACCOUNTANT',
-] as const;
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Lotes (Ola 2)')
 @ApiBearerAuth()
@@ -61,7 +54,7 @@ export class LotsController {
   constructor(private readonly lots: LotsService) {}
 
   @Get()
-  @Roles(...LOT_READERS)
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Listar lotes de la bodega',
     description:
@@ -75,7 +68,7 @@ export class LotsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('lot.write'))
   @ApiOperation({
     summary: 'Crear un lote en origen',
     description:
@@ -103,7 +96,7 @@ export class LotsController {
   }
 
   @Get(':id')
-  @Roles(...LOT_READERS)
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Detalle de un lote',
     description:
@@ -123,7 +116,7 @@ export class LotsController {
   }
 
   @Patch(':id')
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('lot.write'))
   @ApiOperation({
     summary: 'Editar un lote',
     description:
@@ -153,7 +146,7 @@ export class LotsController {
   @Post(':id/discard')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('lot.write'))
   @ApiOperation({
     summary: 'Descartar un lote',
     description:

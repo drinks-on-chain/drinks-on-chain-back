@@ -28,6 +28,7 @@ import { CreateMaturitySampleDto } from '@modules/maturity-samples/dto/maturity-
 import { CreateTerroirDto } from '@modules/terroirs/dto/create-terroir.dto';
 import { CreateEnologicalTreatmentDto } from '@modules/traceability/dto/create-enological-treatment.dto';
 import { CreateFermentationLogDto } from '@modules/traceability/dto/create-fermentation-log.dto';
+import type { ErpAction } from '@shared/permissions/erp-permissions';
 import { ErrorBodyDto } from '@shared/dto/api-error-response.dto';
 
 /** Operaciones por lote (B-11). */
@@ -50,6 +51,20 @@ export const SYNC_PUSH_BODY_DTOS = {
   'maturitySample.create': CreateMaturitySampleDto,
 } as const;
 export type SyncPushType = keyof typeof SYNC_PUSH_BODY_DTOS;
+
+/** Permiso de cada operación: el de su endpoint individual (B-17). */
+export const SYNC_PUSH_ACTIONS: Record<SyncPushType, ErpAction> = {
+  'terroir.create': 'terroir.write',
+  'harvestBatch.create': 'harvest.create',
+  'maturityAnalysis.create': 'harvest.maturity',
+  'phytoDecision.create': 'harvest.phyto',
+  'fermentationLog.create': 'tank.log',
+  'enologicalTreatment.create': 'tank.treatment',
+  'lotCorrection.create': 'correction.lot',
+  'terroirCorrection.create': 'correction.terroir',
+  'attachment.create': 'attachment.create',
+  'maturitySample.create': 'harvest.maturity',
+};
 export const SYNC_PUSH_TYPES = Object.keys(
   SYNC_PUSH_BODY_DTOS,
 ) as SyncPushType[];

@@ -1,4 +1,5 @@
 import { ErrorCode } from '@shared/exceptions/error-codes';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 import type { ErrorDetail } from '@shared/interfaces/api-response.interface';
 import { calendarDay } from './dates';
 import { MATURITY_RANGES } from './maturity';
@@ -185,18 +186,18 @@ export function isVoidable(type: CorrectionTargetType): boolean {
  */
 export const CORRECTION_ROLES: Record<CorrectionTargetType, readonly string[]> =
   {
-    TERROIR: ['OWNER', 'AGRONOMIST'],
-    HARVEST_BATCH: ['OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR'],
-    MATURITY_ANALYSIS: ['OWNER', 'ENOLOGIST', 'AGRONOMIST'],
-    PHYTO_DECISION: ['OWNER', 'ENOLOGIST', 'AGRONOMIST'],
-    FERMENTATION_TANK: ['OWNER', 'ENOLOGIST'],
-    FERMENTATION_LOG: ['OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR'],
-    TREATMENT: ['OWNER', 'ENOLOGIST'],
-    WINE_AGING: ['OWNER', 'ENOLOGIST'],
-    PRODUCTION_BATCH: ['OWNER', 'ENOLOGIST'],
-    BOTTLING: ['OWNER', 'ENOLOGIST'],
-    LAB_ANALYSIS: ['OWNER', 'ENOLOGIST'],
-    MATURITY_SAMPLE: ['OWNER', 'ENOLOGIST', 'AGRONOMIST'],
+    TERROIR: rolesFor('correction.terroir'),
+    HARVEST_BATCH: rolesFor('harvest.create'),
+    MATURITY_ANALYSIS: rolesFor('harvest.maturity'),
+    PHYTO_DECISION: rolesFor('harvest.phyto'),
+    FERMENTATION_TANK: rolesFor('tank.create'),
+    FERMENTATION_LOG: rolesFor('tank.log'),
+    TREATMENT: rolesFor('tank.treatment'),
+    WINE_AGING: rolesFor('aging.create'),
+    PRODUCTION_BATCH: rolesFor('distillation.create'),
+    BOTTLING: rolesFor('bottling.create'),
+    LAB_ANALYSIS: rolesFor('lab.create'),
+    MATURITY_SAMPLE: rolesFor('correction.maturitySample'),
   };
 
 export function canCorrect(

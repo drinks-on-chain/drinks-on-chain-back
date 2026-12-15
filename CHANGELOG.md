@@ -2,6 +2,22 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: matriz de permisos y vectores de paridad (B-17)
+
+### Añadido
+
+- `GET /v1/meta/permissions` (personal con sesión): `{ version, actions }`, con los roles de bodega de cada acción. Igual para todas las personas. `version` es el SHA-256 de la matriz y el `ETag`; con `If-None-Match` responde 304. `Cache-Control: private, max-age=300`.
+- `parity/*.json`: 16 reglas con casos de entrada y salida para que la app pruebe las suyas en Dart. `test/parity/parity.spec.ts` los ejecuta en `pnpm test`. Formato y avisos en `parity/README.md`.
+
+### Cambiado (interno, sin efecto en la API)
+
+- `src/shared/permissions/erp-permissions.ts` es la fuente única de los permisos de bodega: los controladores usan `@Roles(...rolesFor('acción'))` y de ella salen también el envío en lote y `CORRECTION_ROLES`. Sustituye a `CAPTURE_ROLES`. Ningún rol de ninguna ruta cambia: `route-roles.spec.ts` guarda la foto anterior al cambio.
+- Reglas extraídas a funciones puras en `lots/domain/`, con el mismo resultado: neto del pesaje, alertas de fermentación, dictamen final, pesaje tardío y total del tratamiento; y en `lots/date-rules.ts`, fecha futura (instante y día).
+
+### Despliegue
+
+- Sin migraciones, variables de entorno ni códigos de error nuevos. El ERP no necesita cambios.
+
 ## Sin publicar · App móvil: separación pesaje / dictamen (B-16)
 
 ### Añadido

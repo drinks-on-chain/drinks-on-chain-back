@@ -21,6 +21,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Laboratorio Físico-Químico')
 @ApiBearerAuth()
@@ -37,7 +38,7 @@ export class LabAnalysesController {
   constructor(private readonly labAnalysesService: LabAnalysesService) {}
 
   @Get('batch/:bottlingBatchId')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'ACCOUNTANT')
+  @Roles(...rolesFor('lab.read'))
   @ApiOperation({
     summary:
       'Consultar certificado de laboratorio por ID de lote de embotellado',

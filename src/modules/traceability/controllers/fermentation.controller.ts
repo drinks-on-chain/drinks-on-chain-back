@@ -44,7 +44,7 @@ import {
   RequireActiveOrg,
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 @ApiTags('Vinificación y Fermentación')
 @ApiBearerAuth()
@@ -58,7 +58,7 @@ export class FermentationController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('tank.create'))
   @ApiOperation({
     summary: 'Registrar nueva cuba de fermentación',
     description:
@@ -93,7 +93,7 @@ export class FermentationController {
   }
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('tank.read'))
   @ApiOperation({
     summary: 'Listar cubas de fermentación',
     description:
@@ -110,7 +110,7 @@ export class FermentationController {
   }
 
   @Get(':id')
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('tank.read'))
   @ApiOperation({
     summary: 'Obtener detalle de una cuba de fermentación',
     description:
@@ -132,7 +132,7 @@ export class FermentationController {
   @Post(':id/logs')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.fermentationLogCreate)
+  @Roles(...rolesFor('tank.log'))
   @ApiOperation({
     summary: 'Registrar lectura de control de fermentación (append-only)',
     description:
@@ -162,7 +162,7 @@ export class FermentationController {
   @Post(':id/treatments')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.enologicalTreatmentCreate)
+  @Roles(...rolesFor('tank.treatment'))
   @ApiOperation({
     summary: 'Registrar tratamiento enológico autorizado',
     description:

@@ -56,6 +56,7 @@ import {
   QueryBottleCodesDto,
   VoidBottleCodeDto,
 } from './dto/bottle-codes.dto';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Personal de plataforma que puede listar los códigos (contrato O2 §14). */
 const PLATFORM_CODE_READERS = ['SUPERADMIN', 'ADMIN', 'OPERATIONS'];
@@ -85,7 +86,7 @@ export class BottleCodesController {
   constructor(private readonly codes: BottleCodesService) {}
 
   @Get('lots/:id/bottle-codes')
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottleCodes.read'))
   @ApiOperation({
     summary: 'Listar y buscar los códigos de botella del lote',
     description:
@@ -118,7 +119,7 @@ export class BottleCodesController {
   }
 
   @Get('lots/:id/bottle-codes/export')
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottleCodes.read'))
   @ApiOperation({
     summary: 'Exportar los códigos de botella a CSV',
     description:
@@ -216,7 +217,7 @@ export class BottleCodesController {
   @Post('lots/:id/bottle-codes/exports')
   @HttpCode(HttpStatus.ACCEPTED)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottleCodes.manage'))
   @ApiOperation({
     summary: 'Solicitar la exportación ZIP para la imprenta',
     description:
@@ -244,7 +245,7 @@ export class BottleCodesController {
   }
 
   @Get('lots/:id/bottle-codes/exports/:exportId')
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottleCodes.read'))
   @ApiOperation({
     summary: 'Estado de una exportación',
     description:
@@ -271,7 +272,7 @@ export class BottleCodesController {
   @Post('bottle-codes/:code/void')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @Roles('OWNER', 'ENOLOGIST')
+  @Roles(...rolesFor('bottleCodes.manage'))
   @ApiOperation({
     summary: 'Anular un código de botella',
     description:

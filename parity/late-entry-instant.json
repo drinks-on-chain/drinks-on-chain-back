@@ -1,0 +1,37 @@
+{
+  "rule": "lateEntry.instant",
+  "source": "src/modules/lots/domain/late-entry.ts",
+  "note": "Eventos del lote (lecturas, tratamientos, dictámenes…): se compara el instante.",
+  "cases": [
+    {
+      "name": "el mismo día",
+      "input": {
+        "occurredAt": "2026-10-01T08:00:00.000Z",
+        "recordedAt": "2026-10-01T12:00:00.000Z"
+      },
+      "expected": {
+        "late": false
+      }
+    },
+    {
+      "name": "siete días exactos",
+      "input": {
+        "occurredAt": "2026-09-24T12:00:00.000Z",
+        "recordedAt": "2026-10-01T12:00:00.000Z"
+      },
+      "expected": {
+        "late": false
+      }
+    },
+    {
+      "name": "siete días y un segundo",
+      "input": {
+        "occurredAt": "2026-09-24T11:59:59.000Z",
+        "recordedAt": "2026-10-01T12:00:00.000Z"
+      },
+      "expected": {
+        "late": true
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { ErrorCode } from '@shared/exceptions/error-codes';
 import type { ErrorDetail } from '@shared/interfaces/api-response.interface';
-import { CAPTURE_ROLES } from './capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 import { violation } from './trace-errors';
 
 /**
@@ -12,7 +12,7 @@ export const PHYTO_SELF_DECISION_SETTING =
   'trazabilidad.fitosanitario.dictamenPorOtraPersona';
 
 /** Roles que cuentan como inspectores de la bodega (los que dictaminan). */
-export const PHYTO_INSPECTOR_ROLES = CAPTURE_ROLES.phytoDecisionCreate;
+export const PHYTO_INSPECTOR_ROLES = rolesFor('harvest.phyto');
 
 /** Por qué se admitió un dictamen de quien pesó con el ajuste activo. */
 export type SelfDecisionAllowance = 'SINGLE_INSPECTOR';

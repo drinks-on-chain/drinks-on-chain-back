@@ -30,8 +30,6 @@ import {
 import {
   ApiErrorCodes,
   ApiRuleErrors,
-  WINERY_TOKENIZATION_READERS,
-  WINERY_TOKEN_READERS,
 } from '@modules/chain/contract/o3-contract';
 import {
   CollectionDto,
@@ -58,6 +56,7 @@ import {
 import { LotClosureService } from './closure/lot-closure.service';
 import { CollectionsService } from './collections.service';
 import { TokenizationRequestsService } from './tokenization-requests.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const FORBIDDEN = () =>
   ApiErrorCodes(HttpStatus.FORBIDDEN, [
@@ -103,7 +102,7 @@ export class ErpTokenizationController {
   ) {}
 
   @Get('lots/:id/tokenization')
-  @Roles(...WINERY_TOKENIZATION_READERS)
+  @Roles(...rolesFor('tokenization.read'))
   @ApiOperation({
     summary: 'Estado de tokenización de un lote',
     description:
@@ -123,7 +122,7 @@ export class ErpTokenizationController {
 
   @Post('lots/:id/tokenization-requests')
   @HttpCode(HttpStatus.CREATED)
-  @Roles('OWNER')
+  @Roles(...rolesFor('tokenization.manage'))
   @Idempotent({ required: true })
   @ApiOperation({
     summary: 'Autorizar la tokenización de un lote',
@@ -154,7 +153,7 @@ export class ErpTokenizationController {
   }
 
   @Get('tokenization-requests')
-  @Roles(...WINERY_TOKENIZATION_READERS)
+  @Roles(...rolesFor('tokenization.read'))
   @ApiOperation({
     summary: 'Solicitudes de tokenización de la bodega',
     description: 'Contrato O3 §5.3. Orden `-submittedAt`.',
@@ -169,7 +168,7 @@ export class ErpTokenizationController {
   }
 
   @Get('tokenization-requests/:id')
-  @Roles(...WINERY_TOKENIZATION_READERS)
+  @Roles(...rolesFor('tokenization.read'))
   @ApiOperation({
     summary: 'Una solicitud de tokenización',
     description:
@@ -186,7 +185,7 @@ export class ErpTokenizationController {
   }
 
   @Patch('tokenization-requests/:id')
-  @Roles('OWNER')
+  @Roles(...rolesFor('tokenization.manage'))
   @ApiOperation({
     summary: 'Editar una solicitud',
     description:
@@ -211,7 +210,7 @@ export class ErpTokenizationController {
 
   @Post('tokenization-requests/:id/resubmit')
   @HttpCode(HttpStatus.OK)
-  @Roles('OWNER')
+  @Roles(...rolesFor('tokenization.manage'))
   @Idempotent({ required: true })
   @ApiOperation({
     summary: 'Reenviar una solicitud tras los cambios pedidos',
@@ -239,7 +238,7 @@ export class ErpTokenizationController {
 
   @Post('tokenization-requests/:id/withdraw')
   @HttpCode(HttpStatus.OK)
-  @Roles('OWNER')
+  @Roles(...rolesFor('tokenization.manage'))
   @ApiOperation({
     summary: 'Retirar una solicitud',
     description:
@@ -264,7 +263,7 @@ export class ErpTokenizationController {
   // ── Colecciones de la bodega ─────────────────────────────────────────────
 
   @Get('collections')
-  @Roles(...WINERY_TOKENIZATION_READERS)
+  @Roles(...rolesFor('tokenization.read'))
   @ApiOperation({
     summary: 'Colecciones de la bodega',
     description: 'Contrato O3 §5.3 y §6.2. Orden `-createdAt`.',
@@ -279,7 +278,7 @@ export class ErpTokenizationController {
   }
 
   @Get('collections/:id')
-  @Roles(...WINERY_TOKENIZATION_READERS)
+  @Roles(...rolesFor('tokenization.read'))
   @ApiOperation({
     summary: 'Una colección de la bodega',
     description:
@@ -297,7 +296,7 @@ export class ErpTokenizationController {
   }
 
   @Get('collections/:id/tokens')
-  @Roles(...WINERY_TOKEN_READERS)
+  @Roles(...rolesFor('tokenization.closure.read'))
   @ApiOperation({
     summary: 'NFT de una colección',
     description:
@@ -316,7 +315,7 @@ export class ErpTokenizationController {
   }
 
   @Get('collections/:id/closure')
-  @Roles(...WINERY_TOKEN_READERS)
+  @Roles(...rolesFor('tokenization.closure.read'))
   @ApiOperation({
     summary: 'Cierre del lote con faltante (lectura de la bodega)',
     description:

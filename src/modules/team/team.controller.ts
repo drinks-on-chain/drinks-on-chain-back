@@ -35,7 +35,6 @@ import {
   Roles,
 } from '@modules/auth/decorators/authorization.decorators';
 import { platformRolesWith } from '@modules/platform-users/permissions';
-import { ROLES_BY_ORGANIZATION_TYPE } from '@modules/organizations/organization.constants';
 import {
   MemberBlockDto,
   MemberDto,
@@ -45,6 +44,7 @@ import {
   UpdateMemberRoleDto,
 } from './dto/member.dto';
 import { TeamService } from './team.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Equipo de cualquier bodega: todo el personal de plataforma (matriz §9). */
 const TEAM_STAFF = platformRolesWith('team', 'FULL');
@@ -72,7 +72,7 @@ export class CurrentTeamController {
   constructor(private readonly team: TeamService) {}
 
   @Get()
-  @Roles(...ROLES_BY_ORGANIZATION_TYPE.WINERY)
+  @Roles(...rolesFor('team.read'))
   @RequireActiveOrg()
   @ApiOperation({
     summary: 'Equipo de mi bodega',
@@ -96,7 +96,7 @@ export class CurrentTeamController {
   }
 
   @Patch(':membershipId')
-  @Roles('OWNER')
+  @Roles(...rolesFor('winery.manage'))
   @RequireActiveOrg()
   @ApiOperation({
     summary: 'Cambiar el rol de un miembro (dueño)',
@@ -121,7 +121,7 @@ export class CurrentTeamController {
   }
 
   @Post(':membershipId/block')
-  @Roles('OWNER')
+  @Roles(...rolesFor('winery.manage'))
   @RequireActiveOrg()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -151,7 +151,7 @@ export class CurrentTeamController {
   }
 
   @Post(':membershipId/unblock')
-  @Roles('OWNER')
+  @Roles(...rolesFor('winery.manage'))
   @RequireActiveOrg()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

@@ -36,7 +36,6 @@ import {
   ApiErrorCodes,
   ApiRoleForbidden,
   ApiRuleErrors,
-  WINERY_MEMBERS,
 } from './contract/o3-contract';
 import {
   ChainActionDto,
@@ -44,6 +43,7 @@ import {
   WineryChainIdentityDto,
 } from './dto/chain.dto';
 import { WineryChainActionsService } from './identity/winery-chain-actions.service';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 const READERS = platformRolesWith('chain', 'FULL', 'READ');
 /** Reaprovisionar la identidad: administración y operaciones. */
@@ -187,7 +187,7 @@ export class CurrentOrganizationChainController {
   constructor(private readonly actions: WineryChainActionsService) {}
 
   @Get('chain-account')
-  @Roles(...WINERY_MEMBERS)
+  @Roles(...rolesFor('chainAccount.read'))
   @RequireActiveOrg({ allow: ['SUSPENDED'] })
   @ApiOperation({
     summary: 'Cuenta de la bodega en la red',

@@ -1,0 +1,39 @@
+{
+  "rule": "treatment.total",
+  "source": "src/modules/lots/domain/treatment-total.ts",
+  "note": "El servidor no calcula ni comprueba el total. La propuesta dosis (g/hL) × volumen (L) / 100 es del formulario del ERP.",
+  "cases": [
+    {
+      "name": "el total enviado se guarda tal cual",
+      "input": {
+        "dosageAppliedGPerHl": "30.0000",
+        "volumeLiters": "10000.000",
+        "totalAppliedG": "3000.0000"
+      },
+      "expected": {
+        "totalAppliedG": "3000.0000"
+      }
+    },
+    {
+      "name": "aunque no cuadre con dosis × volumen",
+      "input": {
+        "dosageAppliedGPerHl": "30.0000",
+        "volumeLiters": "10000.000",
+        "totalAppliedG": "2500.0000"
+      },
+      "expected": {
+        "totalAppliedG": "2500.0000"
+      }
+    },
+    {
+      "name": "sin total, el servidor no lo calcula",
+      "input": {
+        "dosageAppliedGPerHl": "30.0000",
+        "volumeLiters": "10000.000"
+      },
+      "expected": {
+        "totalAppliedG": null
+      }
+    }
+  ]
+}

@@ -42,7 +42,7 @@ import {
   RecordAttachmentDto,
   RecordAttachmentsQueryDto,
 } from './dto/record-attachments.dto';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /**
  * Adjuntos ligados a un registro (B-07): ticket de báscula, foto de la uva,
@@ -61,7 +61,7 @@ export class RecordAttachmentsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.recordAttachmentCreate)
+  @Roles(...rolesFor('attachment.create'))
   @ApiOperation({
     summary: 'Adjuntar un archivo a un registro',
     description:
@@ -86,7 +86,7 @@ export class RecordAttachmentsController {
   }
 
   @Get()
-  @Roles('OWNER', 'ENOLOGIST', 'AGRONOMIST', 'OPERATOR', 'ACCOUNTANT')
+  @Roles(...rolesFor('lot.read'))
   @ApiOperation({
     summary: 'Adjuntos de un registro',
     description:

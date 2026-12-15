@@ -1,0 +1,57 @@
+{
+  "rule": "date.futureInstant",
+  "source": "src/modules/lots/date-rules.ts",
+  "note": "Para fechas con hora. Tolerancia de 5 minutos.",
+  "cases": [
+    {
+      "name": "pasado",
+      "input": {
+        "value": "2026-03-15T09:59:00-04:00",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": false
+      }
+    },
+    {
+      "name": "exactamente ahora, con otra zona",
+      "input": {
+        "value": "2026-03-15T10:00:00-04:00",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": false
+      }
+    },
+    {
+      "name": "en el límite de 5 minutos",
+      "input": {
+        "value": "2026-03-15T14:05:00.000Z",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": false
+      }
+    },
+    {
+      "name": "un milisegundo más de 5 minutos",
+      "input": {
+        "value": "2026-03-15T14:05:00.001Z",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": true
+      }
+    },
+    {
+      "name": "mañana",
+      "input": {
+        "value": "2026-03-16T10:00:00-04:00",
+        "now": "2026-03-15T14:00:00.000Z"
+      },
+      "expected": {
+        "future": true
+      }
+    }
+  ]
+}

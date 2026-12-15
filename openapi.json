@@ -6137,6 +6137,37 @@
         ]
       }
     },
+    "/v1/meta/permissions": {
+      "get": {
+        "description": "La que aplican las rutas de la API: qué roles pueden hacer cada acción. Igual para todas las personas y bodegas. `ETag` = `version`; con `If-None-Match` responde 304 si no cambió. `correction.lot` abre la corrección del lote, pero cada registro lo corrige solo quien puede crearlo (p. ej. un tratamiento, `tank.treatment`). La API decide siempre: la matriz solo sirve para ocultar o desactivar lo que fallaría.",
+        "operationId": "MetaController_permissions_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErpPermissionsDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Sin cambios desde el `If-None-Match` enviado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Matriz de permisos de la bodega",
+        "tags": [
+          "Meta"
+        ]
+      }
+    },
     "/v1/mobile/config": {
       "get": {
         "description": "Sin sesión y sin datos de ninguna bodega. Versión mínima y última, enlaces de las tiendas, días máximos sin conectar, fotos y ventanas de la descarga. Cacheable 5 min; 60 por minuto por IP.",
@@ -25038,6 +25069,49 @@
           "regulatoryAuthCode",
           "appliedAt",
           "authorizedByMemberId"
+        ]
+      },
+      "ErpPermissionsDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "SHA-256 (hex) de la matriz; el mismo valor que el `ETag`. Cambia solo si cambia un permiso.",
+            "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OWNER",
+                  "ENOLOGIST",
+                  "AGRONOMIST",
+                  "OPERATOR",
+                  "ACCOUNTANT"
+                ]
+              }
+            },
+            "description": "Acción (`dominio.acción`) → roles de bodega que pueden hacerla. Puede ganar acciones: ignorar las desconocidas.",
+            "example": {
+              "harvest.create": [
+                "OWNER",
+                "ENOLOGIST",
+                "AGRONOMIST",
+                "OPERATOR"
+              ],
+              "tank.treatment": [
+                "OWNER",
+                "ENOLOGIST"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "actions"
         ]
       },
       "ErrorBodyDto": {

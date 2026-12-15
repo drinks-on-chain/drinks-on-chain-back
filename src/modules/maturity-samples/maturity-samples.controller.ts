@@ -26,7 +26,6 @@ import {
   ApiPlatformReadOnly,
   ApiRuleErrors,
 } from '@modules/lots/contract/contract-responses';
-import { CAPTURE_ROLES } from '@modules/lots/domain/capture-roles';
 import { ApiPaginatedResponse } from '@shared/decorators/api-paginated-response.decorator';
 import {
   ClientRecord,
@@ -44,15 +43,7 @@ import {
   QueryMaturitySamplesDto,
 } from './dto/maturity-sample.dto';
 import { MaturitySamplesService } from './maturity-samples.service';
-
-/** Roles de bodega que leen el historial de maduración. */
-const READERS = [
-  'OWNER',
-  'ENOLOGIST',
-  'AGRONOMIST',
-  'OPERATOR',
-  'ACCOUNTANT',
-] as const;
+import { rolesFor } from '@shared/permissions/erp-permissions';
 
 /** Muestreo de madurez por parcela antes de vendimiar (B-15). */
 @ApiTags('Terroirs y Parcelas')
@@ -67,7 +58,7 @@ export class MaturitySamplesController {
   @Post(':id/maturity-samples')
   @HttpCode(HttpStatus.CREATED)
   @Idempotent()
-  @Roles(...CAPTURE_ROLES.maturitySampleCreate)
+  @Roles(...rolesFor('harvest.maturity'))
   @ApiOperation({
     summary: 'Registrar un muestreo de madurez de la parcela',
     description:
@@ -97,7 +88,7 @@ export class MaturitySamplesController {
   }
 
   @Get(':id/maturity-samples')
-  @Roles(...READERS)
+  @Roles(...rolesFor('terroir.read'))
   @ApiOperation({
     summary: 'Historial de muestreos de madurez de la parcela',
     description:
