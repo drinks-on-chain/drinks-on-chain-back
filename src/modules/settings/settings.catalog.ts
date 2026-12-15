@@ -80,6 +80,42 @@ export const SETTINGS_CATALOG: readonly SettingCatalogEntry[] = [
     default: true,
   },
   {
+    // B-16: inmediato, no se congela en `Lot.rules` (el pesaje puede no tener lote)
+    key: 'trazabilidad.fitosanitario.dictamenPorOtraPersona',
+    description: 'Quien registró el pesaje no puede dictaminarlo',
+    type: 'BOOLEAN',
+    levels: 'GLOBAL_AND_WINERY',
+    appliesAt: 'IMMEDIATE',
+    default: false,
+  },
+  {
+    // Tope de seguridad: no debería alcanzarse en la práctica
+    key: 'trazabilidad.fitosanitario.maxCuarentenasSeguidas',
+    description:
+      'Cuarentenas seguidas que admite un pesaje; al llegar al tope, el siguiente dictamen debe ser aprobado o rechazado',
+    type: 'NUMBER',
+    levels: 'GLOBAL_AND_WINERY',
+    appliesAt: 'IMMEDIATE',
+    default: 5,
+    min: 1,
+    max: 20,
+    integer: true,
+  },
+  {
+    // Solo avisa en el panel y en la app: nunca bloquea ni rechaza la uva
+    key: 'trazabilidad.fitosanitario.horasAvisoCuarentena',
+    description:
+      'Horas que un pesaje puede estar en cuarentena sin resolver antes de avisar en el panel',
+    type: 'NUMBER',
+    unit: 'horas',
+    levels: 'GLOBAL_AND_WINERY',
+    appliesAt: 'IMMEDIATE',
+    default: 24,
+    min: 1,
+    max: 720,
+    integer: true,
+  },
+  {
     key: 'trazabilidad.embotellado.mermaMaximaPorcentaje',
     description: 'Merma tolerada entre litros disponibles y embotellados',
     type: 'NUMBER',

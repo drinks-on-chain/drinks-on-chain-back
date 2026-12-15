@@ -14,6 +14,13 @@ import {
   productionTotals,
   ProductionTotals,
 } from '../domain/lot-balance';
+import { resolveSettingsFromDatabase } from '@modules/settings/settings.resolve';
+import {
+  DEFAULT_QUARANTINE_ALERT_HOURS,
+  QUARANTINE_ALERT_SETTING,
+  quarantineAge,
+  QuarantineAge,
+} from '../domain/phyto-quarantine';
 import { parseLotRules } from '../domain/lot-rules';
 import type { LotProductType, LotStage } from '../domain/lot-stage';
 import { num } from '../domain/sources';
@@ -53,13 +60,13 @@ export interface TraceDashboardView {
     value: number | null;
     lastReadingAt: string | null;
   }[];
-  pendingPhyto: {
+  pendingPhyto: ({
     harvestBatchId: string;
     harvestBatchCode: string;
     lotId: string | null;
     intakeDate: string;
     status: string;
-  }[];
+  } & QuarantineAge)[];
   bottledWithoutLab: LotSummaryView[];
   readyToClose: LotSummaryView[];
   complianceIssuesOpen: number;
@@ -221,6 +228,23 @@ export class TraceInsightsService {
     return { openRequests, changesRequested, collectionsPublished };
   }
 
+  /** Plazo de aviso de la cuarentena de cada bodega (la plataforma ve varias). */
+  private async quarantineAlertHours(
+    wineryIds: string[],
+  ): Promise<Map<string, number>> {
+    const entries = await Promise.all(
+      [...new Set(wineryIds)].map(async (id) => {
+        const settings = await resolveSettingsFromDatabase(this.prisma, id);
+        const value = settings[QUARANTINE_ALERT_SETTING]?.value;
+        return [
+          id,
+          typeof value === 'number' ? value : DEFAULT_QUARANTINE_ALERT_HOURS,
+        ] as const;
+      }),
+    );
+    return new Map(entries);
+  }
+
   async dashboard(wineryId: string | undefined): Promise<TraceDashboardView> {
     const scope = wineryId ? { wineryId } : {};
     const { today, now } = await dbClock(this.prisma);
@@ -297,6 +321,14 @@ export class TraceInsightsService {
           lotId: true,
           intakeDate: true,
           phytosanitaryStatus: true,
+          wineryId: true,
+          // Inicio de la cuarentena: la primera vigente
+          phytoDecisions: {
+            where: { decision: PhytoStatusEnum.QUARANTINE, voidedAt: null },
+            orderBy: { decidedAt: 'asc' },
+            take: 1,
+            select: { decidedAt: true },
+          },
         },
         orderBy: [{ intakeDate: 'asc' }, { id: 'asc' }],
       }),
@@ -329,6 +361,12 @@ export class TraceInsightsService {
     }
     locksDueSoon.sort((a, b) =>
       a.lock.unlockDate.localeCompare(b.lock.unlockDate),
+    );
+
+    const alertHours = await this.quarantineAlertHours(
+      pending
+        .filter((h) => h.phytosanitaryStatus === PhytoStatusEnum.QUARANTINE)
+        .map((h) => h.wineryId),
     );
 
     const gapMs = FERMENTATION_READING_GAP_HOURS * 3_600_000;
@@ -380,6 +418,13 @@ export class TraceInsightsService {
         lotId: h.lotId,
         intakeDate: dateOnly(h.intakeDate),
         status: h.phytosanitaryStatus,
+        ...quarantineAge(
+          h.phytosanitaryStatus === PhytoStatusEnum.QUARANTINE
+            ? (h.phytoDecisions[0]?.decidedAt ?? null)
+            : null,
+          now,
+          alertHours.get(h.wineryId) ?? DEFAULT_QUARANTINE_ALERT_HOURS,
+        ),
       })),
       bottledWithoutLab: summaries
         .filter((s) => s.summary.labStatus === 'NOT_RECORDED')

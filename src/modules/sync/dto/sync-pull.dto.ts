@@ -221,6 +221,20 @@ export class SyncFermentationAlertDto {
 export class SyncPendingPhytoDto {
   @ApiProperty({ format: 'uuid' })
   harvestBatchId!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Inicio de la cuarentena sin resolver; `null` si no la hay',
+  })
+  quarantinedSince!: string | null;
+
+  @ApiProperty({
+    description:
+      'La cuarentena superó `trazabilidad.fitosanitario.horasAvisoCuarentena`',
+  })
+  quarantineOverdue!: boolean;
 }
 
 export class SyncAlertsDto {

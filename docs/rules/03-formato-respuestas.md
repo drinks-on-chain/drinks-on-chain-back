@@ -265,6 +265,8 @@ Motivo ausente en una acción del back office sobre terceros (`@RequiresReason()
 | `TRC_PHYTO_IN_CREATE` | 422 | Dictamen en el alta del pesaje (EA-04) |
 | `TRC_PHYTO_NOT_APPROVED` | 422 | Uva sin dictamen aprobado hacia un tanque |
 | `TRC_PHYTO_DECISION_FINAL` | 409 | Dictamen sobre uno final o sobre uva ya en un tanque |
+| `TRC_PHYTO_QUARANTINE_LIMIT` | 422 | Otra cuarentena en un pesaje que ya llegó al tope de cuarentenas seguidas (`trazabilidad.fitosanitario.maxCuarentenasSeguidas`, 5 por defecto). `details[0].meta.limit` |
+| `TRC_PHYTO_SELF_DECISION` | 422 | Dictamen de quien registró el pesaje, con el ajuste `trazabilidad.fitosanitario.dictamenPorOtraPersona` activo y más de un inspector activo en la bodega (B-16). `details[0].meta.createdByMembershipId` |
 | `TRC_MIXED_LOTS` | 422 | Entradas de lotes distintos en un tanque |
 | `TRC_TANK_CODE_IN_USE` | 409 | Tanque físico ocupado |
 | `TRC_TANK_CAPACITY_EXCEEDED` | 422 | Llenado mayor que la capacidad |

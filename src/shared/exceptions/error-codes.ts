@@ -206,6 +206,10 @@ export const ErrorCode = {
   TRC_PHYTO_NOT_APPROVED: 'TRC_PHYTO_NOT_APPROVED',
   /** 409 · Dictamen sobre uno final o sobre uva ya en un tanque. */
   TRC_PHYTO_DECISION_FINAL: 'TRC_PHYTO_DECISION_FINAL',
+  /** 422 · Dictamen de quien registró el pesaje (ajuste de B-16 activo). */
+  TRC_PHYTO_SELF_DECISION: 'TRC_PHYTO_SELF_DECISION',
+  /** 422 · Cuarentena más allá del tope de cuarentenas seguidas del pesaje. */
+  TRC_PHYTO_QUARANTINE_LIMIT: 'TRC_PHYTO_QUARANTINE_LIMIT',
   /** 422 · Entradas de lotes distintos en un tanque (S-4). */
   TRC_MIXED_LOTS: 'TRC_MIXED_LOTS',
   /** 409 · Tanque físico ocupado (S-7). */

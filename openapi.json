@@ -3163,7 +3163,7 @@
         ]
       },
       "post": {
-        "description": "Solo inserción (EA-04, contrato O2 §3.4): `PENDING_INSPECTION → APPROVED | REJECTED | QUARANTINE`; `QUARANTINE → …`; `APPROVED` y `REJECTED` son finales. `REJECTED` y `QUARANTINE` exigen `notes`. Devuelve el pesaje.",
+        "description": "Solo inserción (EA-04, contrato O2 §3.4): `PENDING_INSPECTION → APPROVED | REJECTED | QUARANTINE`; `QUARANTINE → APPROVED | REJECTED | QUARANTINE` (como mucho `trazabilidad.fitosanitario.maxCuarentenasSeguidas` cuarentenas seguidas, 5 por defecto); `APPROVED` y `REJECTED` son finales. `REJECTED`, `QUARANTINE` y el `APPROVED` que levanta una cuarentena exigen `notes`. Devuelve el pesaje.",
         "operationId": "HarvestBatchesController_decide_v1",
         "parameters": [
           {
@@ -3217,7 +3217,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_ERROR (motivo obligatorio) · TRC_DATE_IN_FUTURE · TRC_DATE_BEFORE_PREVIOUS_STAGE · TRC_FILE_NOT_FOUND",
+            "description": "VALIDATION_ERROR (motivo obligatorio) · TRC_DATE_IN_FUTURE · TRC_DATE_BEFORE_PREVIOUS_STAGE · TRC_FILE_NOT_FOUND · TRC_PHYTO_QUARANTINE_LIMIT (tope de cuarentenas seguidas) ·TRC_PHYTO_SELF_DECISION (quien pesó no dictamina, si la bodega activó `trazabilidad.fitosanitario.dictamenPorOtraPersona`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -29697,6 +29697,23 @@
               "REJECTED",
               "QUARANTINE"
             ]
+          },
+          "quarantinedSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Inicio de la cuarentena sin resolver (la primera cuarentena vigente: repetirla no reinicia el plazo); `null` si no está en cuarentena"
+          },
+          "quarantineHours": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "example": 50,
+            "description": "Horas completas en cuarentena; `null` si no lo está"
+          },
+          "quarantineOverdue": {
+            "type": "boolean",
+            "description": "La cuarentena superó el plazo de aviso de la bodega (`trazabilidad.fitosanitario.horasAvisoCuarentena`, 24 h por defecto). Solo informa: no bloquea nada"
           }
         },
         "required": [
@@ -29704,7 +29721,10 @@
           "harvestBatchCode",
           "lotId",
           "intakeDate",
-          "status"
+          "status",
+          "quarantinedSince",
+          "quarantineHours",
+          "quarantineOverdue"
         ]
       },
       "PermissionMatrixDto": {
@@ -33922,10 +33942,22 @@
           "harvestBatchId": {
             "type": "string",
             "format": "uuid"
+          },
+          "quarantinedSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Inicio de la cuarentena sin resolver; `null` si no la hay"
+          },
+          "quarantineOverdue": {
+            "type": "boolean",
+            "description": "La cuarentena superó `trazabilidad.fitosanitario.horasAvisoCuarentena`"
           }
         },
         "required": [
-          "harvestBatchId"
+          "harvestBatchId",
+          "quarantinedSince",
+          "quarantineOverdue"
         ]
       },
       "SyncPullResponseDto": {

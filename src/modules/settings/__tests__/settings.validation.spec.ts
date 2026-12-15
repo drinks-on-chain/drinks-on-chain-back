@@ -24,10 +24,10 @@ function codeOf(fn: () => unknown): string | undefined {
 }
 
 describe('catálogo de parámetros (docs-back/05 §4)', () => {
-  it('tiene las 28 claves del catálogo, sin repetir', () => {
+  it('tiene las 31 claves del catálogo, sin repetir', () => {
     const keys = SETTINGS_CATALOG.map((e) => e.key);
-    expect(keys).toHaveLength(28);
-    expect(new Set(keys).size).toBe(28);
+    expect(keys).toHaveLength(31);
+    expect(new Set(keys).size).toBe(31);
   });
 
   it('mínimos legales de A-31: altitud 1600, Moscatel de Alejandría, reposo 180', () => {

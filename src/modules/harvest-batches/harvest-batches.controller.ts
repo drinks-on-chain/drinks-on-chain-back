@@ -153,7 +153,7 @@ export class HarvestBatchesController {
   @ApiOperation({
     summary: 'Registrar un dictamen fitosanitario',
     description:
-      'Solo inserción (EA-04, contrato O2 §3.4): `PENDING_INSPECTION → APPROVED | REJECTED | QUARANTINE`; `QUARANTINE → …`; `APPROVED` y `REJECTED` son finales. `REJECTED` y `QUARANTINE` exigen `notes`. Devuelve el pesaje.',
+      'Solo inserción (EA-04, contrato O2 §3.4): `PENDING_INSPECTION → APPROVED | REJECTED | QUARANTINE`; `QUARANTINE → APPROVED | REJECTED | QUARANTINE` (como mucho `trazabilidad.fitosanitario.maxCuarentenasSeguidas` cuarentenas seguidas, 5 por defecto); `APPROVED` y `REJECTED` son finales. `REJECTED`, `QUARANTINE` y el `APPROVED` que levanta una cuarentena exigen `notes`. Devuelve el pesaje.',
   })
   @ApiResponse({ status: HttpStatus.CREATED, type: HarvestBatchResponseDto })
   @ApiResponse({
@@ -165,7 +165,7 @@ export class HarvestBatchesController {
   @ApiUnprocessableEntityResponse({
     type: ApiErrorResponseDto,
     description:
-      'VALIDATION_ERROR (motivo obligatorio) · TRC_DATE_IN_FUTURE · TRC_DATE_BEFORE_PREVIOUS_STAGE · TRC_FILE_NOT_FOUND',
+      'VALIDATION_ERROR (motivo obligatorio) · TRC_DATE_IN_FUTURE · TRC_DATE_BEFORE_PREVIOUS_STAGE · TRC_FILE_NOT_FOUND · TRC_PHYTO_QUARANTINE_LIMIT (tope de cuarentenas seguidas) ·TRC_PHYTO_SELF_DECISION (quien pesó no dictamina, si la bodega activó `trazabilidad.fitosanitario.dictamenPorOtraPersona`)',
   })
   async decide(
     @TenantId() wineryId: string,

@@ -2,6 +2,27 @@
 
 Versiones del backend de Drinks on Chain. El contrato de la API es `openapi.json`; los cambios incompatibles llevan la etiqueta `breaking-change` en su PR (`.github/workflows/openapi.yml`).
 
+## Sin publicar · App móvil: separación pesaje / dictamen (B-16)
+
+### Añadido
+
+- Ajuste `trazabilidad.fitosanitario.dictamenPorOtraPersona` (booleano, global y por bodega, inmediato; **`false` por defecto**: nada cambia para las bodegas actuales). Activo, quien registró el pesaje no puede dictaminarlo: `POST /v1/harvest-batches/{id}/phyto-decisions` (y `phytoDecision.create` en `POST /v1/sync/push`) → 422 `TRC_PHYTO_SELF_DECISION` con `details[0].meta.createdByMembershipId`. Se admite si el pesaje no tiene autor (antiguos o migrados) o si quien dictamina es el único inspector activo de la bodega (OWNER, ENOLOGIST o AGRONOMIST, con membresía y persona activas); entonces la bitácora del dictamen lleva `selfDecisionAllowed: "SINGLE_INSPECTOR"`.
+- La comprobación va después de las de siempre (dictamen final, fechas): en los casos que ya fallaban sale el mismo error que antes.
+- La descarga de la app (`GET /v1/sync/pull`) lleva el valor efectivo en `catalogs.settings` para bloquear en local con el mismo criterio.
+- Regla pura `phytoSelfDecision` (`lots/domain/phyto-self-decision.ts`), base del vector de paridad de B-17.
+- **Tope de cuarentenas seguidas (D-6).** Ajuste `trazabilidad.fitosanitario.maxCuarentenasSeguidas` (1–20, **5 por defecto**, global y por bodega, inmediato, también en `catalogs.settings`). Con ese número de cuarentenas vigentes (las anuladas no cuentan), otra cuarentena → 422 `TRC_PHYTO_QUARANTINE_LIMIT` con `meta.limit`; aprobar o rechazar sigue siendo posible.
+- **Aviso de cuarentena sin resolver (D-6).** Ajuste `trazabilidad.fitosanitario.horasAvisoCuarentena` (1–720, **24 por defecto**, global y por bodega, inmediato, también en `catalogs.settings`). `pendingPhyto` de `GET /v1/traceability/dashboard` gana `quarantinedSince`, `quarantineHours` y `quarantineOverdue`; el de `GET /v1/sync/pull`, `quarantinedSince` y `quarantineOverdue`. El plazo cuenta desde la primera cuarentena vigente: repetirla no lo reinicia. Solo avisa; no bloquea ni cambia el dictamen.
+
+### Cambiado
+
+- **Levantar una cuarentena con `APPROVED` exige `notes`** → 422 `VALIDATION_ERROR` en `notes` si falta. Antes se admitía sin motivo: es una excepción acordada a R3. Aprobar un pesaje pendiente sigue sin necesitar motivo.
+
+### Despliegue
+
+- Sin migraciones ni variables de entorno. El catálogo se copia a `setting_definitions` al arrancar.
+- **Desplegar antes el ERP** que pide el motivo al aprobar un pesaje en cuarentena y explica `TRC_PHYTO_QUARANTINE_LIMIT`: estas dos reglas se aplican sin activar nada. Ese ERP también funciona con el backend anterior.
+- **Orden (R4):** antes de activar el ajuste en una bodega, los mocks deben tener la clave (`backoffice/settings-catalog`) y el ERP el texto de `TRC_PHYTO_SELF_DECISION` en `rule-violations.ts`, y ocultar «Dictaminar» a quien pesó.
+
 ## Sin publicar · App móvil: procedencia de la captura y muestreo de madurez por parcela (B-14, B-15)
 
 ### Añadido

@@ -57,8 +57,12 @@ const NON_TERMINAL = { notIn: [...TERMINAL_STAGES] as LotStageEnum[] };
 const ACTIVE_TANKS = { in: [...ACTIVE_TANK_STATUSES] as TankStatusEnum[] };
 /** Roles que en el lote solo ven los adjuntos que subieron (§14). */
 const OWN_ATTACHMENTS_ONLY = new Set(['AGRONOMIST', 'OPERATOR']);
-/** Ajustes inmediatos que la app necesita para validar en local (B-16 los añade). */
-const SYNC_SETTING_KEYS = ['trazabilidad.fitosanitario.dictamenPorOtraPersona'];
+/** Ajustes inmediatos que la app necesita para validar en local (B-16). */
+const SYNC_SETTING_KEYS = [
+  'trazabilidad.fitosanitario.dictamenPorOtraPersona',
+  'trazabilidad.fitosanitario.maxCuarentenasSeguidas',
+  'trazabilidad.fitosanitario.horasAvisoCuarentena',
+];
 const MAX_ADDITIVES = 100;
 
 type ChangeKey = keyof SyncPullResponseDto['changes'];
@@ -569,6 +573,8 @@ export class SyncPullService {
       })),
       pendingPhyto: dashboard.pendingPhyto.map((p) => ({
         harvestBatchId: p.harvestBatchId,
+        quarantinedSince: p.quarantinedSince,
+        quarantineOverdue: p.quarantineOverdue,
       })),
     };
   }

@@ -102,6 +102,30 @@ export class PendingPhytoDto {
 
   @ApiProperty({ enum: PHYTO_STATUSES })
   status!: (typeof PHYTO_STATUSES)[number];
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Inicio de la cuarentena sin resolver (la primera cuarentena vigente: repetirla no reinicia el plazo); `null` si no está en cuarentena',
+  })
+  quarantinedSince!: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    nullable: true,
+    example: 50,
+    description: 'Horas completas en cuarentena; `null` si no lo está',
+  })
+  quarantineHours!: number | null;
+
+  @ApiProperty({
+    description:
+      'La cuarentena superó el plazo de aviso de la bodega (`trazabilidad.fitosanitario.horasAvisoCuarentena`, 24 h por defecto). Solo informa: no bloquea nada',
+  })
+  quarantineOverdue!: boolean;
 }
 
 export class TraceDashboardTokenizationDto {

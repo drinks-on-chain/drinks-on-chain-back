@@ -859,6 +859,9 @@ describe('Ola 2 · bloque C: vistas del lote, archivos y pasaporte público (e2e
             lotId: null,
             intakeDate: daysAgo(4),
             status: 'PENDING_INSPECTION',
+            quarantinedSince: null,
+            quarantineHours: null,
+            quarantineOverdue: false,
           },
         ]),
       );

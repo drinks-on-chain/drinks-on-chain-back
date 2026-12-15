@@ -76,6 +76,14 @@ import {
   harvestOccurredAt,
   occurredAtOf,
 } from '@modules/lots/domain/provenance';
+import {
+  DEFAULT_QUARANTINE_LIMIT,
+  phytoDecisionNeedsReason,
+  QUARANTINE_LIMIT_SETTING,
+  quarantineLimitViolation,
+} from '@modules/lots/domain/phyto-quarantine';
+import { resolveSettingsFromDatabase } from '@modules/settings/settings.resolve';
+import { checkPhytoSelfDecision } from './phyto-self-decision.check';
 
 /** Etapas del lote que aún admiten pesajes (§3.2). */
 const HARVEST_STAGES: readonly LotStage[] = ['ORIGIN', 'HARVEST', 'FERMENTING'];
@@ -638,6 +646,13 @@ export class HarvestBatchesService {
           ],
         );
       }
+      // Levantar una cuarentena exige motivo, como ponerla (D-6)
+      if (phytoDecisionNeedsReason(current, dto.decision) && !notes) {
+        throw ValidationException.forField(
+          'notes',
+          'Indica el motivo para levantar la cuarentena',
+        );
+      }
       const clock = await dbClock(tx);
       const decidedAt = dto.decidedAt ? new Date(dto.decidedAt) : clock.now;
       assertNotFuture('decidedAt', decidedAt, clock);
@@ -660,7 +675,33 @@ export class HarvestBatchesService {
           ],
         );
       }
+      // Tope de cuarentenas seguidas (D-6): solo cuenta si ya hay alguna
+      if (dto.decision === 'QUARANTINE' && current === 'QUARANTINE') {
+        const limitViolation = await this.quarantineLimit(tx, wineryId, id);
+        if (limitViolation) {
+          throw ruleError(
+            ErrorCode.TRC_PHYTO_QUARANTINE_LIMIT,
+            'El pesaje llegó al máximo de cuarentenas seguidas: el siguiente dictamen debe ser aprobado o rechazado',
+            [limitViolation],
+          );
+        }
+      }
       const membership = await actorMembership(tx, userId, wineryId);
+      // Separación pesaje / dictamen (B-16): después de las reglas de
+      // siempre, para no cambiar qué error sale primero
+      const selfDecision = await checkPhytoSelfDecision(
+        tx,
+        wineryId,
+        harvest.createdByMembershipId,
+        membership?.id ?? null,
+      );
+      if (selfDecision.violation) {
+        throw ruleError(
+          ErrorCode.TRC_PHYTO_SELF_DECISION,
+          'Quien registró el pesaje no puede dictaminarlo: el dictamen corresponde a otra persona',
+          [selfDecision.violation],
+        );
+      }
       const legacyMember = membership
         ? await tx.wineryMember.findUnique({
             where: { id: membership.id },
@@ -727,12 +768,35 @@ export class HarvestBatchesService {
           inspectionReportKey: decision.inspectionReportKey,
           inspectionReportSha256: decision.inspectionReportSha256,
           certifiedByMemberId: updated.certifiedByMemberId,
+          ...(selfDecision.allowed && {
+            selfDecisionAllowed: selfDecision.allowed,
+          }),
           ...provenance.audit,
         },
         reason: notes,
       });
     }, AUDIT_TX_OPTIONS);
     return this.findById(wineryId, id);
+  }
+
+  /** Violación del tope de cuarentenas seguidas del pesaje, o `null`. */
+  private async quarantineLimit(
+    tx: Prisma.TransactionClient,
+    wineryId: string,
+    harvestBatchId: string,
+  ) {
+    const [settings, quarantines] = await Promise.all([
+      resolveSettingsFromDatabase(tx, wineryId),
+      tx.phytoDecision.count({
+        where: { harvestBatchId, decision: 'QUARANTINE', voidedAt: null },
+      }),
+    ]);
+    const value = settings[QUARANTINE_LIMIT_SETTING]?.value;
+    return quarantineLimitViolation({
+      decision: 'QUARANTINE',
+      quarantines,
+      limit: typeof value === 'number' ? value : DEFAULT_QUARANTINE_LIMIT,
+    });
   }
 
   async listDecisions(
